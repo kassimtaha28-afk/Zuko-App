@@ -72,12 +72,12 @@ if "initialized" not in st.session_state:
         st.session_state[k] = v
     st.session_state.initialized = True
 
-# --- 2. SLEEK NATIVE SIDEBAR + RIVER ATMOSPHERE (CSS) ---
-st.markdown("""
+# --- 2. CLEAN PROFESSIONAL CSS (VIA ST.HTML SO NOTHING GETS STRIPPED) ---
+st.html("""
 <style>
 @import url('https://googleapis.com');
 
-html, body, [class*="css"], .stApp, button, input, textarea, label {
+html, body, .stApp, button, input, textarea, p, span, div {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
     -webkit-font-smoothing: antialiased;
 }
@@ -85,33 +85,33 @@ code, pre {
     font-family: 'JetBrains Mono', monospace !important;
 }
 
-/* Hide Streamlit Top-Right Toolbar & Footer */
-#MainMenu, footer, [data-testid="stToolbar"], [data-testid="stDecoration"] {
+/* Hide Streamlit Chrome */
+#MainMenu, footer, [data-testid="stToolbar"], [data-testid="stDecoration"], [data-testid="stStatusWidget"] {
     display: none !important;
 }
 header[data-testid="stHeader"] {
     background: transparent !important;
 }
 
-/* Main Deep River Lagoon Canvas */
+/* Main Deep Lagoon Canvas */
 .stApp {
     background:
-        radial-gradient(ellipse 70% 45% at 55% -5%, rgba(45, 212, 191, 0.18) 0%, transparent 70%),
-        radial-gradient(circle at 15% 20%, #103e40 0%, #072022 55%, #041214 100%) !important;
+        radial-gradient(ellipse 65% 45% at 55% -5%, rgba(45, 212, 191, 0.16) 0%, transparent 70%),
+        radial-gradient(circle at 15% 20%, #0f3b3d 0%, #061d1f 55%, #031012 100%) !important;
     color: #f4efe8 !important;
 }
 
-/* Seamless Transparent Bottom Chat Dock */
+/* Transparent Bottom Chat Bar */
 [data-testid="stBottom"], [data-testid="stBottom"] > div {
-    background: linear-gradient(to top, rgba(4, 18, 20, 0.96) 55%, rgba(4, 18, 20, 0) 100%) !important;
+    background: linear-gradient(to top, rgba(3, 16, 18, 0.96) 55%, rgba(3, 16, 18, 0) 100%) !important;
     border-top: none !important;
 }
 [data-testid="stChatInput"] {
-    max-width: 760px !important;
+    max-width: 740px !important;
     margin: 0 auto !important;
-    background: rgba(13, 49, 52, 0.85) !important;
+    background: rgba(13, 47, 50, 0.85) !important;
     backdrop-filter: blur(16px) !important;
-    border: 1px solid rgba(94, 234, 212, 0.25) !important;
+    border: 1px solid rgba(94, 234, 212, 0.22) !important;
     border-radius: 22px !important;
     box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35) !important;
 }
@@ -125,80 +125,56 @@ header[data-testid="stHeader"] {
     border-radius: 14px !important;
 }
 
-/* --- CLEAN LEFT-ALIGNED SIDEBAR (NO BOXES, NO CENTERING) --- */
+/* --- CLEAN SIDEBAR (MATCHES REFERENCE SCREENSHOT) --- */
 section[data-testid="stSidebar"] {
-    background: #06181b !important;
+    background: #06171a !important;
     border-right: 1px solid rgba(255, 255, 255, 0.06) !important;
+    min-width: 260px !important;
+    max-width: 260px !important;
 }
 section[data-testid="stSidebar"] > div:first-child {
-    padding: 1.1rem 0.75rem !important;
+    padding: 1.25rem 0.75rem !important;
 }
 section[data-testid="stSidebar"] [data-testid="stVerticalBlock"] {
-    gap: 0.15rem !important;
+    gap: 2px !important;
 }
 
-/* Native Radio Navigation Styled Like Clean Sidebar Menu Items */
-section[data-testid="stSidebar"] div[role="radiogroup"] {
-    gap: 4px !important;
-}
-section[data-testid="stSidebar"] div[role="radiogroup"] > label {
-    background: transparent !important;
-    border: none !important;
-    border-radius: 10px !important;
-    padding: 8px 12px !important;
-    margin: 0 !important;
-    width: 100% !important;
-    cursor: pointer !important;
-    transition: background 0.15s ease !important;
-}
-section[data-testid="stSidebar"] div[role="radiogroup"] > label:hover {
-    background: rgba(255, 255, 255, 0.06) !important;
-}
-/* Hide the radio circle dot so it looks like a sleek app menu */
-section[data-testid="stSidebar"] div[role="radiogroup"] > label > div:first-child {
-    display: none !important;
-}
-section[data-testid="stSidebar"] div[role="radiogroup"] > label p {
-    color: #d8e2e6 !important;
-    font-size: 14px !important;
-    font-weight: 400 !important;
-}
-/* Active Menu Item Highlight */
-section[data-testid="stSidebar"] div[role="radiogroup"] > label:has(input:checked) {
-    background: rgba(255, 255, 255, 0.11) !important;
-}
-section[data-testid="stSidebar"] div[role="radiogroup"] > label:has(input:checked) p {
-    color: #ffffff !important;
-    font-weight: 500 !important;
-}
-
-/* Left-Aligned Sidebar Action & Thread Buttons */
-section[data-testid="stSidebar"] button {
+/* Every Sidebar Row Button: Borderless, Left-Aligned, Crisp Spacing */
+section[data-testid="stSidebar"] .stButton > button {
     width: 100% !important;
     background: transparent !important;
     border: none !important;
     box-shadow: none !important;
     border-radius: 10px !important;
-    padding: 8px 12px !important;
-    min-height: 36px !important;
+    padding: 9px 12px !important;
+    min-height: 38px !important;
     display: flex !important;
     justify-content: flex-start !important;
+    align-items: center !important;
     text-align: left !important;
-    color: #d8e2e6 !important;
+    color: #d6e0e4 !important;
     font-size: 14px !important;
     font-weight: 400 !important;
+    transition: background 0.15s ease, color 0.15s ease !important;
 }
-section[data-testid="stSidebar"] button:hover {
+section[data-testid="stSidebar"] .stButton > button:hover {
     background: rgba(255, 255, 255, 0.06) !important;
     color: #ffffff !important;
 }
-section[data-testid="stSidebar"] button[kind="primary"] {
+
+/* Active Selected Row Pill (Exact Reference Highlight) */
+section[data-testid="stSidebar"] .stButton > button[kind="primary"] {
     background: rgba(255, 255, 255, 0.11) !important;
     color: #ffffff !important;
     font-weight: 500 !important;
 }
-section[data-testid="stSidebar"] button div,
-section[data-testid="stSidebar"] button p {
+section[data-testid="stSidebar"] .stButton > button[kind="primary"]:hover {
+    background: rgba(255, 255, 255, 0.15) !important;
+}
+
+/* Force Text Inside Buttons to Snap Left */
+section[data-testid="stSidebar"] .stButton > button div,
+section[data-testid="stSidebar"] .stButton > button p {
     width: 100% !important;
     text-align: left !important;
     justify-content: flex-start !important;
@@ -208,34 +184,48 @@ section[data-testid="stSidebar"] button p {
     text-overflow: ellipsis !important;
 }
 
-/* Borderless Search Input */
+/* Completely Flat Borderless Search Input (No Brown Focus Box) */
+section[data-testid="stSidebar"] [data-testid="stTextInput"] {
+    margin-top: 2px !important;
+}
 section[data-testid="stSidebar"] [data-baseweb="input"],
-section[data-testid="stSidebar"] [data-baseweb="base-input"] {
+section[data-testid="stSidebar"] [data-baseweb="base-input"],
+section[data-testid="stSidebar"] [data-baseweb="input"] > div {
     background: transparent !important;
     border: none !important;
+    outline: none !important;
     box-shadow: none !important;
     border-radius: 10px !important;
 }
 section[data-testid="stSidebar"] [data-baseweb="input"]:hover,
 section[data-testid="stSidebar"] [data-baseweb="input"]:focus-within {
     background: rgba(255, 255, 255, 0.06) !important;
+    border: none !important;
+    outline: none !important;
+    box-shadow: none !important;
 }
 section[data-testid="stSidebar"] input {
     background: transparent !important;
     border: none !important;
-    color: #d8e2e6 !important;
+    outline: none !important;
+    box-shadow: none !important;
+    color: #d6e0e4 !important;
     font-size: 14px !important;
-    padding: 8px 12px !important;
+    padding: 9px 12px !important;
+    caret-color: #5eead4 !important;
 }
 section[data-testid="stSidebar"] input::placeholder {
-    color: #9fb2b8 !important;
+    color: #d6e0e4 !important;
+    opacity: 0.85 !important;
 }
 
-.sb-label {
+/* Sidebar Section Headers */
+.sb-section {
     font-size: 12px;
     font-weight: 500;
     color: #7d939a;
-    padding: 16px 12px 4px 12px;
+    padding: 18px 12px 6px 12px;
+    letter-spacing: 0.2px;
 }
 
 /* Otter Animations */
@@ -252,11 +242,11 @@ section[data-testid="stSidebar"] input::placeholder {
 
 /* Top Banner & Dashboard Cards */
 .zuko-banner {
-    max-width: 760px;
+    max-width: 740px;
     margin: 0 auto 20px auto;
-    background: rgba(13, 52, 55, 0.62);
+    background: rgba(13, 52, 55, 0.58);
     backdrop-filter: blur(14px);
-    border: 1px solid rgba(94, 234, 212, 0.20);
+    border: 1px solid rgba(94, 234, 212, 0.18);
     border-radius: 18px;
     padding: 11px 18px;
     display: flex;
@@ -279,7 +269,7 @@ section[data-testid="stSidebar"] input::placeholder {
 }
 .mood-pill {
     background: rgba(196, 116, 59, 0.20);
-    border: 1px solid rgba(196, 116, 59, 0.50);
+    border: 1px solid rgba(196, 116, 59, 0.45);
     color: #f7d9b9;
     font-size: 12px;
     font-weight: 600;
@@ -288,14 +278,14 @@ section[data-testid="stSidebar"] input::placeholder {
 }
 
 .dash-card {
-    background: rgba(13, 52, 55, 0.60);
-    border: 1px solid rgba(94, 234, 212, 0.18);
+    background: rgba(13, 52, 55, 0.58);
+    border: 1px solid rgba(94, 234, 212, 0.16);
     border-radius: 18px;
     padding: 18px 20px;
     margin-bottom: 14px;
 }
 .dash-stat-label {
-    font-size: 12px;
+    font-size: 11.5px;
     color: #8ce0d4;
     font-weight: 600;
     text-transform: uppercase;
@@ -323,8 +313,8 @@ section[data-testid="stSidebar"] input::placeholder {
 /* Welcome Screen */
 .welcome-hero {
     text-align: center;
-    max-width: 560px;
-    margin: 44px auto 24px auto;
+    max-width: 540px;
+    margin: 48px auto 26px auto;
 }
 .welcome-otter {
     width: 82px; height: 82px;
@@ -348,26 +338,27 @@ section[data-testid="stSidebar"] input::placeholder {
 }
 
 .block-container {
-    max-width: 780px !important;
+    max-width: 760px !important;
     padding-top: 1.2rem !important;
 }
-section.main div.stButton > button {
+section.main .stButton > button {
     background: rgba(15, 58, 60, 0.55) !important;
-    border: 1px solid rgba(94, 234, 212, 0.20) !important;
+    border: 1px solid rgba(94, 234, 212, 0.18) !important;
     border-radius: 14px !important;
     color: #f4efe8 !important;
     padding: 12px 14px !important;
     font-size: 13.5px !important;
     font-weight: 500 !important;
+    transition: all 0.18s ease !important;
 }
-section.main div.stButton > button:hover {
+section.main .stButton > button:hover {
     background: rgba(196, 116, 59, 0.25) !important;
     border-color: #c4743b !important;
 }
 
 /* Chat Bubbles */
 div[data-testid="stChatMessage"] {
-    background: rgba(13, 49, 52, 0.52) !important;
+    background: rgba(13, 49, 52, 0.50) !important;
     border: 1px solid rgba(94, 234, 212, 0.12) !important;
     border-radius: 18px !important;
     padding: 14px 18px !important;
@@ -381,7 +372,7 @@ div[data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) {
     margin-left: 14% !important;
 }
 </style>
-""", unsafe_allow_html=True)
+""")
 
 # --- 3. STRUCTURED AI OUTPUT ---
 class CompanionResponse(BaseModel):
@@ -396,20 +387,17 @@ class CompanionResponse(BaseModel):
 logo_b64 = get_logo_base64()
 logo_path = "logo.png" if os.path.exists("logo.png") else ("Zuko.jpeg" if os.path.exists("Zuko.jpeg") else "🦦")
 
-# --- 4. LEFT SIDEBAR (CLEAN NAVIGATION + RECENT THREADS) ---
+# --- 4. CLEAN LEFT SIDEBAR ---
 with st.sidebar:
     brand_img = f'<img src="data:image/png;base64,{logo_b64}" style="width:26px;height:26px;border-radius:7px;border:1.5px solid #c4743b;">' if logo_b64 else '🦦'
-    st.markdown(
-        f"""
-        <div style="display:flex;align-items:center;gap:10px;padding:2px 12px 14px 12px;">
+    st.html(f"""
+        <div style="display:flex;align-items:center;gap:10px;padding:2px 12px 16px 12px;">
             {brand_img}
             <span style="font-weight:700;font-size:21px;letter-spacing:-0.5px;color:#f4efe8;">Zuko</span>
         </div>
-        """,
-        unsafe_allow_html=True,
-    )
+    """)
 
-    if st.button("✎   New thread", type="secondary", use_container_width=True):
+    if st.button("✎   New thread", key="nav_new", type="secondary", use_container_width=True):
         st.session_state.view = "Chat"
         curr = st.session_state.threads[st.session_state.active_thread]
         if len(curr["messages"]) > 0:
@@ -425,37 +413,54 @@ with st.sidebar:
         label_visibility="collapsed",
     )
 
-    # Workspace Views (Chat vs. Expenses & Budget vs. Tasks)
-    st.markdown("<div class='sb-label'>Workspace</div>", unsafe_allow_html=True)
+    # Workspace Views (Pure Left-Aligned Menu Rows — No Radio Dots)
+    st.html("<div class='sb-section'>Workspace</div>")
     total_spent = sum(item["amount"] for item in st.session_state.spending_log)
-    nav_options = [
+
+    if st.button(
         "💬   Chat with Zuko",
-        f"💸   Expenses & Budget (£{total_spent:.2f})",
-        f"✅   Tasks & Goals ({len(st.session_state.tasks)})",
-    ]
-    current_idx = 0 if st.session_state.view == "Chat" else (1 if st.session_state.view == "Expenses" else 2)
-    selected_nav = st.radio(
-        "Navigation",
-        nav_options,
-        index=current_idx,
-        label_visibility="collapsed",
-    )
-    new_view = "Chat" if selected_nav.startswith("💬") else ("Expenses" if selected_nav.startswith("💸") else "Tasks")
-    if new_view != st.session_state.view:
-        st.session_state.view = new_view
+        key="nav_chat",
+        type="primary" if st.session_state.view == "Chat" else "secondary",
+        use_container_width=True,
+    ):
+        st.session_state.view = "Chat"
         save_memory()
         st.rerun()
 
-    # Recent Threads List
-    st.markdown("<div class='sb-label'>Recent</div>", unsafe_allow_html=True)
+    if st.button(
+        f"💸   Expenses & Budget (£{total_spent:.2f})",
+        key="nav_exp",
+        type="primary" if st.session_state.view == "Expenses" else "secondary",
+        use_container_width=True,
+    ):
+        st.session_state.view = "Expenses"
+        save_memory()
+        st.rerun()
+
+    if st.button(
+        f"✅   Tasks & Goals ({len(st.session_state.tasks)})",
+        key="nav_tasks",
+        type="primary" if st.session_state.view == "Tasks" else "secondary",
+        use_container_width=True,
+    ):
+        st.session_state.view = "Tasks"
+        save_memory()
+        st.rerun()
+
+    # Recent Threads
+    st.html("<div class='sb-section'>Recent</div>")
     for tid, tdata in reversed(list(st.session_state.threads.items())):
         is_current = (tid == st.session_state.active_thread) and (st.session_state.view == "Chat")
         if len(tdata["messages"]) == 0 and tid != st.session_state.active_thread:
             continue
         if search_query and search_query.lower() not in tdata["title"].lower():
             continue
-        btn_type = "primary" if is_current else "secondary"
-        if st.button(tdata["title"], key=f"sel_{tid}", type=btn_type, use_container_width=True):
+        if st.button(
+            tdata["title"],
+            key=f"sel_{tid}",
+            type="primary" if is_current else "secondary",
+            use_container_width=True,
+        ):
             st.session_state.active_thread = tid
             st.session_state.view = "Chat"
             save_memory()
@@ -471,20 +476,20 @@ if st.session_state.view == "Expenses":
 
     c1, c2, c3 = st.columns(3)
     with c1:
-        st.markdown(f"<div class='dash-card'><div class='dash-stat-label'>Total Spent</div><div class='dash-stat-val'>£{total_spent:.2f}</div></div>", unsafe_allow_html=True)
+        st.html(f"<div class='dash-card'><div class='dash-stat-label'>Total Spent</div><div class='dash-stat-val'>£{total_spent:.2f}</div></div>")
     with c2:
-        st.markdown(f"<div class='dash-card'><div class='dash-stat-label'>Budget Remaining</div><div class='dash-stat-val'>£{remaining:.2f}</div></div>", unsafe_allow_html=True)
+        st.html(f"<div class='dash-card'><div class='dash-stat-label'>Budget Remaining</div><div class='dash-stat-val'>£{remaining:.2f}</div></div>")
     with c3:
-        st.markdown(f"<div class='dash-card'><div class='dash-stat-label'>Budget Limit</div><div class='dash-stat-val'>£{st.session_state.budget_limit:.2f}</div></div>", unsafe_allow_html=True)
+        st.html(f"<div class='dash-card'><div class='dash-stat-label'>Budget Limit</div><div class='dash-stat-val'>£{st.session_state.budget_limit:.2f}</div></div>")
 
-    st.markdown(f"""
+    st.html(f"""
     <div class='dash-card'>
         <div style='display:flex;justify-content:space-between;font-size:13px;color:#99d5cc;'>
             <span>Budget Progress</span><span>{pct_used}% used</span>
         </div>
         <div class='bar-bg'><div class='bar-fill' style='width:{pct_used}%;'></div></div>
     </div>
-    """, unsafe_allow_html=True)
+    """)
 
     with st.expander("⚙️ Set Budget Limit or Add Expense Manually", expanded=False):
         new_limit = st.number_input("Set your budget (£)", min_value=1.0, value=float(st.session_state.budget_limit), step=5.0)
@@ -515,7 +520,7 @@ if st.session_state.view == "Expenses":
         for idx, entry in reversed(list(enumerate(st.session_state.spending_log))):
             col_a, col_b = st.columns([0.85, 0.15])
             with col_a:
-                st.markdown(f"<div class='dash-card' style='padding:12px 16px;margin-bottom:8px;'><b>£{entry['amount']:.2f}</b> — {entry['item']} <span style='float:right;color:#8fa3aa;font-size:12px;'>{entry['time']}</span></div>", unsafe_allow_html=True)
+                st.html(f"<div class='dash-card' style='padding:12px 16px;margin-bottom:8px;'><b>£{entry['amount']:.2f}</b> — {entry['item']} <span style='float:right;color:#8fa3aa;font-size:12px;'>{entry['time']}</span></div>")
             with col_b:
                 if st.button("Delete", key=f"del_exp_{idx}"):
                     st.session_state.spending_log.pop(idx)
@@ -536,7 +541,7 @@ elif st.session_state.view == "Tasks":
             save_memory()
             st.rerun()
 
-    st.markdown("<div style='height:12px;'></div>", unsafe_allow_html=True)
+    st.html("<div style='height:12px;'></div>")
     if not st.session_state.tasks:
         st.info("You're all caught up! Ask Zuko to add tasks anytime.")
     else:
@@ -561,7 +566,7 @@ else:
             else '<div style="font-size:40px;">🦦</div>'
         )
         with banner_placeholder.container():
-            st.markdown(f"""
+            st.html(f"""
             <div class="zuko-banner">
                 <div style="display: flex; align-items: center; gap: 14px;">
                     {avatar_html}
@@ -572,18 +577,18 @@ else:
                 </div>
                 <div class="mood-pill">{status_text}</div>
             </div>
-            """, unsafe_allow_html=True)
+            """)
 
     if len(current_thread["messages"]) == 0:
         hero_img = f'<img src="data:image/png;base64,{logo_b64}" class="welcome-otter">' if logo_b64 else '<div style="font-size:64px;">🦦</div>'
         with banner_placeholder.container():
-            st.markdown(f"""
+            st.html(f"""
             <div class="welcome-hero">
                 {hero_img}
                 <div class="welcome-title">Hey, I'm {COMPANION_NAME}</div>
                 <div class="welcome-sub">Ask me anything, log what you spend, or keep track of your daily tasks in one calm space.</div>
             </div>
-            """, unsafe_allow_html=True)
+            """)
 
             c1, c2, c3 = st.columns(3)
             with c1:
