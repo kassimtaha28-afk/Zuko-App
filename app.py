@@ -27,26 +27,23 @@ def get_logo_base64():
                 return base64.b64encode(f.read()).decode()
     return ""
 
-def new_thread_data(title="New Dive"):
+def new_thread_data(title="New Chat"):
     return {
         "title": title,
         "updated_at": datetime.now().strftime("%d %b, %H:%M"),
-        "messages": [
-            {
-                "role": "assistant",
-                "content": f"Hey! I'm {COMPANION_NAME} 🦦 Ask me anything, or tell me if you want to track spending or tasks today.",
-            }
-        ],
+        "messages": [],
     }
 
 def load_memory():
     if os.path.exists(MEMORY_FILE):
         with open(MEMORY_FILE, "r") as f:
-            return json.load(f)
+            data = json.load(f)
+            if data.get("threads"):
+                return data
     first_id = str(uuid.uuid4())[:8]
     return {
         "active_thread": first_id,
-        "threads": {first_id: new_thread_data("Welcome Chat")},
+        "threads": {first_id: new_thread_data("New Chat")},
         "spending_log": [],
         "tasks": [],
         "mood": "Drifting in the Lagoon",
@@ -69,112 +66,236 @@ if "initialized" not in st.session_state:
         st.session_state[k] = v
     st.session_state.initialized = True
 
-# --- 2. SLEEK RIVER-NATURE & SIDEBAR STYLING ---
+# --- 2. CHATGPT/CLAUDE TYPOGRAPHY + RIVER ATMOSPHERE (CSS) ---
 st.markdown("""
 <style>
 @import url('https://googleapis.com');
 
-#MainMenu, footer { visibility: hidden; }
-header[data-testid="stHeader"] { background: transparent !important; }
-
-/* Main Deep Lagoon Canvas */
-.stApp {
-    background: radial-gradient(circle at 30% 0%, #114345 0%, #072224 55%, #041416 100%) !important;
-    font-family: 'Plus Jakarta Sans', sans-serif !important;
-    color: #f5efe6 !important;
+/* Global ChatGPT/Claude Clean Sans-Serif Font */
+html, body, [class*="css"], .stApp, button, input, textarea {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
+    -webkit-font-smoothing: antialiased;
+}
+code, pre {
+    font-family: 'JetBrains Mono', monospace !important;
 }
 
-/* Left Sidebar Styling (ChatGPT-style Threads & Logs) */
+/* Hide Streamlit Top-Right Toolbar, Header Bar & Footer */
+#MainMenu, footer, [data-testid="stToolbar"], [data-testid="stDecoration"] {
+    display: none !important;
+}
+header[data-testid="stHeader"] {
+    background: transparent !important;
+}
+
+/* Main River Lagoon Background + Top Sunbeams */
+.stApp {
+    background:
+        radial-gradient(ellipse 70% 45% at 55% -5%, rgba(45, 212, 191, 0.22) 0%, transparent 70%),
+        radial-gradient(circle at 15% 20%, #114345 0%, #072224 55%, #041315 100%) !important;
+    color: #f4efe8 !important;
+}
+
+/* Ambient Floating Water Bubbles */
+.water-bg {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 0;
+}
+.bubble {
+    position: absolute;
+    bottom: -40px;
+    background: rgba(94, 234, 212, 0.10);
+    border: 1px solid rgba(94, 234, 212, 0.22);
+    border-radius: 50%;
+    animation: rise 14s infinite ease-in;
+}
+.bubble:nth-child(1) { width: 14px; height: 14px; left: 18%; animation-duration: 12s; }
+.bubble:nth-child(2) { width: 22px; height: 22px; left: 45%; animation-duration: 16s; animation-delay: 2s; }
+.bubble:nth-child(3) { width: 10px; height: 10px; left: 72%; animation-duration: 10s; animation-delay: 4s; }
+.bubble:nth-child(4) { width: 18px; height: 18px; left: 88%; animation-duration: 15s; animation-delay: 1s; }
+
+@keyframes rise {
+    0% { transform: translateY(0) scale(1); opacity: 0; }
+    30% { opacity: 0.65; }
+    100% { transform: translateY(-100vh) scale(1.15); opacity: 0; }
+}
+
+/* Fix Grey Bottom Dock -> Seamless Transparent Lagoon Dock */
+[data-testid="stBottom"], [data-testid="stBottom"] > div {
+    background: linear-gradient(to top, rgba(4, 19, 21, 0.96) 55%, rgba(4, 19, 21, 0) 100%) !important;
+    border-top: none !important;
+}
+[data-testid="stChatInput"] {
+    max-width: 760px !important;
+    margin: 0 auto !important;
+    background: rgba(13, 49, 52, 0.85) !important;
+    backdrop-filter: blur(16px) !important;
+    border: 1px solid rgba(94, 234, 212, 0.30) !important;
+    border-radius: 22px !important;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35) !important;
+}
+[data-testid="stChatInput"] textarea {
+    color: #f4efe8 !important;
+    font-size: 15px !important;
+}
+[data-testid="stChatInput"] button {
+    background: #c4743b !important;
+    color: #ffffff !important;
+    border-radius: 14px !important;
+}
+
+/* Left Sidebar Drawer */
 section[data-testid="stSidebar"] {
-    background: rgba(5, 25, 28, 0.94) !important;
-    border-right: 1px solid rgba(94, 234, 212, 0.16) !important;
+    background: rgba(4, 20, 23, 0.96) !important;
+    border-right: 1px solid rgba(94, 234, 212, 0.14) !important;
 }
 section[data-testid="stSidebar"] .stButton > button {
-    background: rgba(19, 78, 74, 0.45) !important;
-    color: #f5efe6 !important;
-    border: 1px solid rgba(94, 234, 212, 0.2) !important;
+    background: rgba(18, 68, 70, 0.42) !important;
+    color: #f4efe8 !important;
+    border: 1px solid rgba(94, 234, 212, 0.16) !important;
     border-radius: 12px !important;
-    text-align: left !important;
-    justify-content: flex-start !important;
+    font-size: 13.5px !important;
     font-weight: 500 !important;
-    padding: 8px 12px !important;
-    transition: all 0.18s ease !important;
+    padding: 7px 11px !important;
+    transition: all 0.16s ease !important;
 }
 section[data-testid="stSidebar"] .stButton > button:hover {
-    background: rgba(196, 116, 59, 0.35) !important;
-    border-color: #c4743b !important;
+    background: rgba(196, 116, 59, 0.28) !important;
+    border-color: rgba(196, 116, 59, 0.7) !important;
 }
 
-/* Otter Hero Pill (Compact & Sleek) */
+/* Sidebar Log Cards */
+.log-box {
+    background: rgba(15, 58, 60, 0.45);
+    border: 1px solid rgba(94, 234, 212, 0.15);
+    border-radius: 12px;
+    padding: 9px 11px;
+    font-size: 13px;
+    margin-bottom: 7px;
+}
+
+/* Otter Animations */
 @keyframes otter-float {
     0% { transform: translateY(0px); }
-    50% { transform: translateY(-5px); }
+    50% { transform: translateY(-6px); }
     100% { transform: translateY(0px); }
 }
 @keyframes otter-dive {
-    0% { transform: scale(1) rotate(0deg); box-shadow: 0 0 8px rgba(196, 116, 59, 0.4); }
-    50% { transform: scale(1.1) rotate(5deg); box-shadow: 0 0 22px rgba(94, 234, 212, 0.85); }
-    100% { transform: scale(1) rotate(0deg); box-shadow: 0 0 8px rgba(196, 116, 59, 0.4); }
+    0% { transform: scale(1) rotate(0deg); box-shadow: 0 0 10px rgba(196, 116, 59, 0.45); }
+    50% { transform: scale(1.08) rotate(5deg); box-shadow: 0 0 24px rgba(94, 234, 212, 0.9); }
+    100% { transform: scale(1) rotate(0deg); box-shadow: 0 0 10px rgba(196, 116, 59, 0.45); }
 }
+
+/* Top Compact Banner (Active Chat) */
 .zuko-banner {
     max-width: 760px;
-    margin: 0 auto 18px auto;
-    background: linear-gradient(135deg, rgba(19, 78, 74, 0.72), rgba(8, 36, 38, 0.88));
-    backdrop-filter: blur(12px);
-    border: 1px solid rgba(94, 234, 212, 0.28);
-    border-radius: 22px;
-    padding: 14px 20px;
+    margin: 0 auto 20px auto;
+    background: rgba(13, 52, 55, 0.65);
+    backdrop-filter: blur(14px);
+    border: 1px solid rgba(94, 234, 212, 0.22);
+    border-radius: 20px;
+    padding: 12px 18px;
     display: flex;
     align-items: center;
     justify-content: space-between;
 }
 .otter-idle {
-    width: 52px; height: 52px;
-    border-radius: 15px;
+    width: 46px; height: 46px;
+    border-radius: 14px;
     border: 2px solid #c4743b;
     animation: otter-float 3.2s ease-in-out infinite;
     object-fit: cover;
 }
 .otter-thinking {
-    width: 52px; height: 52px;
-    border-radius: 15px;
+    width: 46px; height: 46px;
+    border-radius: 14px;
     border: 2px solid #5eead4;
     animation: otter-dive 0.85s ease-in-out infinite;
     object-fit: cover;
 }
 .mood-pill {
-    background: rgba(196, 116, 59, 0.22);
-    border: 1px solid rgba(196, 116, 59, 0.65);
+    background: rgba(196, 116, 59, 0.20);
+    border: 1px solid rgba(196, 116, 59, 0.55);
     color: #f7d9b9;
     font-size: 12px;
-    font-weight: 700;
+    font-weight: 600;
     padding: 4px 12px;
     border-radius: 999px;
 }
 
-/* Center Chat Feed Column */
-.block-container {
-    max-width: 820px !important;
-    padding-top: 1.5rem !important;
+/* Centered Welcome Hero (New Empty Chat) */
+.welcome-hero {
+    text-align: center;
+    max-width: 560px;
+    margin: 42px auto 26px auto;
 }
-div[data-testid="stChatMessage"] {
-    background: rgba(13, 48, 50, 0.62) !important;
-    border: 1px solid rgba(94, 234, 212, 0.14) !important;
-    border-radius: 18px !important;
-    padding: 12px 16px !important;
-    margin-bottom: 10px !important;
+.welcome-otter {
+    width: 84px; height: 84px;
+    border-radius: 24px;
+    border: 2.5px solid #c4743b;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+    animation: otter-float 3.4s ease-in-out infinite;
+    margin-bottom: 16px;
+}
+.welcome-title {
+    font-size: 28px;
+    font-weight: 700;
+    letter-spacing: -0.6px;
+    color: #f4efe8;
+    margin-bottom: 6px;
+}
+.welcome-sub {
+    font-size: 15px;
+    color: #99d5cc;
+    line-height: 1.5;
 }
 
-/* Sidebar Log Cards */
-.log-box {
-    background: rgba(15, 58, 60, 0.5);
-    border: 1px solid rgba(94, 234, 212, 0.16);
-    border-radius: 12px;
-    padding: 10px 12px;
-    font-size: 13px;
-    margin-bottom: 8px;
+/* Starter Prompt Cards */
+.block-container {
+    max-width: 780px !important;
+    padding-top: 1.2rem !important;
+}
+div.stButton > button[kind="secondary"] {
+    background: rgba(15, 58, 60, 0.58) !important;
+    border: 1px solid rgba(94, 234, 212, 0.22) !important;
+    border-radius: 16px !important;
+    color: #f4efe8 !important;
+    padding: 14px 16px !important;
+    font-size: 13.5px !important;
+    line-height: 1.4 !important;
+    transition: all 0.2s ease !important;
+}
+div.stButton > button[kind="secondary"]:hover {
+    background: rgba(196, 116, 59, 0.26) !important;
+    border-color: #c4743b !important;
+    transform: translateY(-2px);
+}
+
+/* Chat Message Bubbles (Zuko Left vs User Right Caramel Pill) */
+div[data-testid="stChatMessage"] {
+    background: rgba(13, 49, 52, 0.55) !important;
+    border: 1px solid rgba(94, 234, 212, 0.14) !important;
+    border-radius: 20px !important;
+    padding: 14px 18px !important;
+    margin-bottom: 12px !important;
+    font-size: 15px !important;
+    line-height: 1.6 !important;
+}
+/* User message styling (every message with user avatar) */
+div[data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) {
+    background: linear-gradient(135deg, rgba(196, 116, 59, 0.30), rgba(154, 86, 40, 0.24)) !important;
+    border: 1px solid rgba(196, 116, 59, 0.45) !important;
+    margin-left: 14% !important;
 }
 </style>
+
+<div class="water-bg">
+    <div class="bubble"></div><div class="bubble"></div>
+    <div class="bubble"></div><div class="bubble"></div>
+</div>
 """, unsafe_allow_html=True)
 
 # --- 3. STRUCTURED AI OUTPUT ---
@@ -187,48 +308,73 @@ class CompanionResponse(BaseModel):
     completed_task: str
     mood_emoji: str
 
-# --- 4. LEFT SIDEBAR: THREADS & LIFE LOGS ---
+logo_b64 = get_logo_base64()
+logo_path = "logo.png" if os.path.exists("logo.png") else ("Zuko.jpeg" if os.path.exists("Zuko.jpeg") else "🦦")
+
+# --- 4. LEFT SIDEBAR: BRAND HEADER, THREADS & LOGS ---
 with st.sidebar:
-    st.markdown("### 🦦 Zuko Threads")
-    if st.button("＋ New Chat", use_container_width=True):
+    brand_img = f'<img src="data:image/png;base64,{logo_b64}" style="width:32px;height:32px;border-radius:9px;border:1.5px solid #c4743b;">' if logo_b64 else '🦦'
+    st.markdown(
+        f"""
+        <div style="display:flex;align-items:center;gap:10px;padding:4px 2px 14px 2px;">
+            {brand_img}
+            <span style="font-weight:700;font-size:18px;letter-spacing:-0.4px;color:#f4efe8;">Zuko</span>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    if st.button("＋  New Chat", use_container_width=True):
         tid = str(uuid.uuid4())[:8]
         st.session_state.threads[tid] = new_thread_data("New Chat")
         st.session_state.active_thread = tid
         save_memory()
         st.rerun()
 
-    st.caption("RECENT CONVERSATIONS")
-    for tid, tdata in reversed(list(st.session_state.threads.items())):
+    st.markdown("<div style='font-size:11px;font-weight:600;letter-spacing:0.7px;color:#7fbcb3;margin:14px 0 6px 2px;'>THREADS</div>", unsafe_allow_html=True)
+
+    thread_items = list(reversed(list(st.session_state.threads.items())))
+    for tid, tdata in thread_items:
         is_current = tid == st.session_state.active_thread
-        label = f"💬 {tdata['title']}" if not is_current else f"🟢 {tdata['title']}"
-        if st.button(label, key=f"thread_{tid}", use_container_width=True):
-            st.session_state.active_thread = tid
-            save_memory()
-            st.rerun()
+        c_title, c_del = st.columns([0.82, 0.18])
+        with c_title:
+            prefix = "● " if is_current else ""
+            if st.button(f"{prefix}{tdata['title']}", key=f"sel_{tid}", use_container_width=True):
+                st.session_state.active_thread = tid
+                save_memory()
+                st.rerun()
+        with c_del:
+            if len(st.session_state.threads) > 1:
+                if st.button("🗑", key=f"del_{tid}", help="Delete thread"):
+                    del st.session_state.threads[tid]
+                    if st.session_state.active_thread == tid:
+                        st.session_state.active_thread = list(st.session_state.threads.keys())[-1]
+                    save_memory()
+                    st.rerun()
 
     st.divider()
-    st.markdown("### 📒 Activity & Logs")
+    st.markdown("<div style='font-size:11px;font-weight:600;letter-spacing:0.7px;color:#7fbcb3;margin-bottom:8px;'>ACTIVITY & LOGS</div>", unsafe_allow_html=True)
 
     # Spending Log Drawer
     total_spent = sum(item["amount"] for item in st.session_state.spending_log)
-    with st.expander(f"💸 Spending Log (£{total_spent:.2f})", expanded=False):
+    with st.expander(f"💸 Spending Log · £{total_spent:.2f}", expanded=False):
         if not st.session_state.spending_log:
-            st.caption("No spending logged yet. Tell Zuko in chat whenever you buy something.")
+            st.caption("Nothing logged yet. Tell Zuko whenever you spend money.")
         else:
             for entry in reversed(st.session_state.spending_log[-10:]):
                 st.markdown(
                     f"<div class='log-box'><b>£{entry['amount']:.2f}</b> · {entry['item']}<br><span style='color:#94a3b8;font-size:11px;'>{entry['time']}</span></div>",
                     unsafe_allow_html=True,
                 )
-            if st.button("Clear Spending Log", key="clear_spend"):
+            if st.button("Clear Spending", key="clear_spend", use_container_width=True):
                 st.session_state.spending_log = []
                 save_memory()
                 st.rerun()
 
     # Task Log Drawer
-    with st.expander(f"✅ Task Log ({len(st.session_state.tasks)})", expanded=False):
+    with st.expander(f"✅ Task Log · {len(st.session_state.tasks)}", expanded=False):
         if not st.session_state.tasks:
-            st.caption("No tasks logged yet. Ask Zuko to remind you of anything.")
+            st.caption("No tasks yet. Ask Zuko to add reminders or homework.")
         else:
             for i, task in enumerate(st.session_state.tasks):
                 if st.checkbox(task, key=f"side_task_{i}_{task}"):
@@ -236,11 +382,12 @@ with st.sidebar:
                     save_memory()
                     st.rerun()
 
-# --- 5. TOP FLOATING ZUKO BANNER ---
+# --- 5. TOP BANNER OR CENTERED WELCOME SCREEN ---
+current_thread = st.session_state.threads[st.session_state.active_thread]
 banner_placeholder = st.empty()
-logo_b64 = get_logo_base64()
+starter_prompt = None
 
-def render_banner(is_thinking=False):
+def render_top_ui(is_thinking=False):
     anim_class = "otter-thinking" if is_thinking else "otter-idle"
     status_text = "🌊 Diving for answers..." if is_thinking else f"🌿 {st.session_state.mood}"
     avatar_html = (
@@ -254,32 +401,54 @@ def render_banner(is_thinking=False):
             <div style="display: flex; align-items: center; gap: 14px;">
                 {avatar_html}
                 <div>
-                    <div style="font-family:'Nunito',sans-serif; font-weight:800; font-size:21px; color:#f5efe6;">{COMPANION_NAME}</div>
-                    <div style="font-size:12px; color:#99d5cc;">Your personal river companion</div>
+                    <div style="font-weight:700; font-size:18px; letter-spacing:-0.3px; color:#f4efe8;">{COMPANION_NAME}</div>
+                    <div style="font-size:12.5px; color:#99d5cc;">Your personal river companion</div>
                 </div>
             </div>
             <div class="mood-pill">{status_text}</div>
         </div>
         """, unsafe_allow_html=True)
 
-render_banner(is_thinking=False)
+if len(current_thread["messages"]) == 0:
+    hero_img = f'<img src="data:image/png;base64,{logo_b64}" class="welcome-otter">' if logo_b64 else '<div style="font-size:64px;">🦦</div>'
+    with banner_placeholder.container():
+        st.markdown(f"""
+        <div class="welcome-hero">
+            {hero_img}
+            <div class="welcome-title">Hey, I'm {COMPANION_NAME}</div>
+            <div class="welcome-sub">Ask me anything, log what you spend, or keep track of your daily tasks in one calm space.</div>
+        </div>
+        """, unsafe_allow_html=True)
 
-# --- 6. ACTIVE THREAD CHAT FEED ---
-current_thread = st.session_state.threads[st.session_state.active_thread]
-logo_path = "logo.png" if os.path.exists("logo.png") else ("Zuko.jpeg" if os.path.exists("Zuko.jpeg") else "🦦")
+        c1, c2, c3 = st.columns(3)
+        with c1:
+            if st.button("💸 Track Spending\n\nLog a coffee, lunch, or purchase", use_container_width=True):
+                starter_prompt = "I spent £4.50 on lunch today, log that for me!"
+        with c2:
+            if st.button("🌿 Plan My Tasks\n\nAdd homework, work, or reminders", use_container_width=True):
+                starter_prompt = "Help me plan my tasks for today and add 'Review notes' to my task log."
+        with c3:
+            if st.button("✨ Ask Anything\n\nBrainstorm ideas or learn something", use_container_width=True):
+                starter_prompt = "Tell me something cool and useful I probably don't know yet!"
+else:
+    render_top_ui(is_thinking=False)
 
+# --- 6. ACTIVE THREAD CHAT MESSAGES ---
 for msg in current_thread["messages"]:
     with st.chat_message(msg["role"], avatar=logo_path if msg["role"] == "assistant" else "🧑"):
         st.write(msg["content"])
 
-if user_input := st.chat_input(f"Ask {COMPANION_NAME} anything..."):
+typed_input = st.chat_input(f"Message {COMPANION_NAME}...")
+user_input = typed_input or starter_prompt
+
+if user_input:
     current_thread["messages"].append({"role": "user", "content": user_input})
     current_thread["updated_at"] = datetime.now().strftime("%d %b, %H:%M")
 
+    # Switch from welcome hero to compact top banner + show user message
+    render_top_ui(is_thinking=True)
     with st.chat_message("user", avatar="🧑"):
         st.write(user_input)
-
-    render_banner(is_thinking=True)
 
     client = genai.Client(api_key=API_KEY)
     history_text = "\n".join([f"{m['role']}: {m['content']}" for m in current_thread["messages"][-8:]])
@@ -339,11 +508,9 @@ if user_input := st.chat_input(f"Ask {COMPANION_NAME} anything..."):
             st.error(f"Error details: {last_error}")
             st.stop()
 
-    # Auto-title new chats based on what you talked about
     if current_thread["title"] in ["New Chat", "Welcome Chat"] and data.thread_title:
         current_thread["title"] = data.thread_title
 
-    # Update sidebar logs only when you actually mention spending or tasks
     if data.spent_amount > 0:
         st.session_state.spending_log.append({
             "item": data.spent_item or "Purchase",
