@@ -163,16 +163,48 @@ if user_input := st.chat_input(f"Ask {COMPANION_NAME} anything or log spending/t
     Keep your 'reply' friendly, natural, and genuinely helpful!
     """
 
-    response = client.models.generate_content(
-        model="gemini-2.5-flash",
-        contents=user_input,
-        config=types.GenerateContentConfig(
-            system_instruction=system_prompt,
-            response_mime_type="application/json",
-            response_schema=CompanionResponse,
-        ),
-    )
-    data = response.parsed
+    data = None
+    last_error = ""
+    for model_name in ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"]:
+        try:
+            response = client.models.generate_content(
+                model=model_name,
+                contents=user_input,
+                config=types.GenerateContentConfig(
+                    system_instruction=system_prompt,
+                    response_mime_type="application/json",
+                    response_schema=CompanionResponse,
+                ),
+            )
+            data = response.parsed
+            break
+        except Exception as e:
+            last_error = str(e)
+
+    if data is None:
+        st.error(f"Google API Error: {last_error}")
+        st.stop()
+    data = None
+    last_error = ""
+    for model_name in ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"]:
+        try:
+            response = client.models.generate_content(
+                model=model_name,
+                contents=user_input,
+                config=types.GenerateContentConfig(
+                    system_instruction=system_prompt,
+                    response_mime_type="application/json",
+                    response_schema=CompanionResponse,
+                ),
+            )
+            data = response.parsed
+            break
+        except Exception as e:
+            last_error = str(e)
+
+    if data is None:
+        st.error(f"Google API Error: {last_error}")
+        st.stop()
 
     if data.spent_today_to_add > 0:
         st.session_state.spent_today += data.spent_today_to_add
