@@ -163,48 +163,47 @@ if user_input := st.chat_input(f"Ask {COMPANION_NAME} anything or log spending/t
     Keep your 'reply' friendly, natural, and genuinely helpful!
     """
 
-    data = None
-    last_error = ""
-    for model_name in ["gemini-3.8-flash", "gemini-3.5-flash", "gemini-3-flash"]:
+    with st.status("Zuko is connecting to Gemini...", expanded=True) as status:
+        data = None
+        last_error = ""
         try:
-            response = client.models.generate_content(
-                model=model_name,
-                contents=user_input,
-                config=types.GenerateContentConfig(
-                    system_instruction=system_prompt,
-                    response_mime_type="application/json",
-                    response_schema=CompanionResponse,
-                ),
-            )
-            data = response.parsed
-            break
+            candidates = [
+                m.name.replace("models/", "")
+                for m in client.models.list()
+                if "flash" in m.name.lower()
+                and "image" not in m.name.lower()
+                and "audio" not in m.name.lower()
+                and "tts" not in m.name.lower()
+            ]
         except Exception as e:
-            last_error = str(e)
+            candidates = []
+            last_error = f"Could not list models (check API key): {e}"
 
-    if data is None:
-        st.error(f"Google API Error: {last_error}")
-        st.stop()
-    data = None
-    last_error = ""
-    for model_name in ["gemini-2.5-flash", "gemini-2.5-flash-lite", "gemini-2.0-flash"]:
-        try:
-            response = client.models.generate_content(
-                model=model_name,
-                contents=user_input,
-                config=types.GenerateContentConfig(
-                    system_instruction=system_prompt,
-                    response_mime_type="application/json",
-                    response_schema=CompanionResponse,
-                ),
-            )
-            data = response.parsed
-            break
-        except Exception as e:
-            last_error = str(e)
+        if not candidates:
+            candidates = ["gemini-3.8-flash", "gemini-3-flash-preview", "gemini-flash-latest"]
 
-    if data is None:
-        st.error(f"Google API Error: {last_error}")
-        st.stop()
+        for model_name in candidates:
+            st.write(f"Trying `{model_name}`...")
+            try:
+                response = client.models.generate_content(
+                    model=model_name,
+                    contents=user_input,
+                    config=types.GenerateContentConfig(
+                        system_instruction=system_prompt,
+                        response_mime_type="application/json",
+                        response_schema=CompanionResponse,
+                    ),
+                )
+                data = response.parsed
+                status.update(label="Zuko replied!", state="complete", expanded=False)
+                break
+            except Exception as e:
+                last_error = f"({model_name}): {e}"
+
+        if data is None:
+            status.update(label="Connection failed", state="error", expanded=True)
+            st.error(f"Error details: {last_error}")
+            st.stop()
 
     if data.spent_today_to_add > 0:
         st.session_state.spent_today += data.spent_today_to_add
@@ -218,3 +217,4 @@ if user_input := st.chat_input(f"Ask {COMPANION_NAME} anything or log spending/t
     st.session_state.messages.append({"role": "assistant", "content": data.reply})
     save_memory()
     st.rerun()
+
