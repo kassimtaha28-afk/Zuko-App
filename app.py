@@ -72,21 +72,25 @@ if "initialized" not in st.session_state:
         st.session_state[k] = v
     st.session_state.initialized = True
 
-# --- 2. EXACT REFERENCE SIDEBAR & RIVER LAGOON STYLING ---
+# --- 2. CLEAN PROFESSIONAL CSS (PRESERVING MATERIAL ICONS) ---
 st.html("""
 <style>
 @import url('https://googleapis.com');
 
-html, body, .stApp, button, input, textarea, p, span, div {
+/* Apply Inter ONLY to text elements so Material Symbols icons never break */
+html, body, .stApp, button, input, textarea, p, h1, h2, h3, label {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
     -webkit-font-smoothing: antialiased;
+}
+[data-testid="stIconMaterial"] {
+    font-family: "Material Symbols Rounded" !important;
 }
 code, pre {
     font-family: 'JetBrains Mono', monospace !important;
 }
 
-/* Keep Sidebar Toggle Accessible & Lock Sidebar Open on Desktop */
-#MainMenu, footer, [data-testid="stDecoration"], [data-testid="stStatusWidget"] {
+/* Hide Streamlit Top-Right Chrome & Keep Sidebar Open */
+#MainMenu, footer, [data-testid="stToolbar"], [data-testid="stDecoration"], [data-testid="stStatusWidget"] {
     display: none !important;
 }
 header[data-testid="stHeader"] {
@@ -186,7 +190,7 @@ section[data-testid="stSidebar"] .stButton > button p {
     text-overflow: ellipsis !important;
 }
 
-/* Borderless Search Threads Input */
+/* Completely Flat Borderless Search Threads Input (No Brown Background) */
 section[data-testid="stSidebar"] [data-testid="stTextInput"] {
     margin-top: 2px !important;
 }
@@ -194,6 +198,7 @@ section[data-testid="stSidebar"] [data-baseweb="input"],
 section[data-testid="stSidebar"] [data-baseweb="base-input"],
 section[data-testid="stSidebar"] [data-baseweb="input"] > div {
     background: transparent !important;
+    background-color: transparent !important;
     border: none !important;
     outline: none !important;
     box-shadow: none !important;
@@ -202,12 +207,14 @@ section[data-testid="stSidebar"] [data-baseweb="input"] > div {
 section[data-testid="stSidebar"] [data-baseweb="input"]:hover,
 section[data-testid="stSidebar"] [data-baseweb="input"]:focus-within {
     background: rgba(255, 255, 255, 0.06) !important;
+    background-color: rgba(255, 255, 255, 0.06) !important;
     border: none !important;
     outline: none !important;
     box-shadow: none !important;
 }
 section[data-testid="stSidebar"] input {
     background: transparent !important;
+    background-color: transparent !important;
     border: none !important;
     outline: none !important;
     box-shadow: none !important;
