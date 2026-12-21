@@ -27,7 +27,7 @@ def get_logo_base64():
                 return base64.b64encode(f.read()).decode()
     return ""
 
-def new_thread_data(title="New Chat"):
+def new_thread_data(title="New thread"):
     return {
         "title": title,
         "updated_at": datetime.now().strftime("%d %b, %H:%M"),
@@ -43,7 +43,7 @@ def load_memory():
     first_id = str(uuid.uuid4())[:8]
     return {
         "active_thread": first_id,
-        "threads": {first_id: new_thread_data("New Chat")},
+        "threads": {first_id: new_thread_data("New thread")},
         "spending_log": [],
         "tasks": [],
         "mood": "Drifting in the Lagoon",
@@ -66,12 +66,11 @@ if "initialized" not in st.session_state:
         st.session_state[k] = v
     st.session_state.initialized = True
 
-# --- 2. PROFESSIONAL SIDEBAR + RIVER ATMOSPHERE (CSS) ---
+# --- 2. EXACT REFERENCE SIDEBAR + RIVER ATMOSPHERE (CSS) ---
 st.markdown("""
 <style>
 @import url('https://googleapis.com');
 
-/* Global ChatGPT/Claude Clean Sans-Serif Font */
 html, body, [class*="css"], .stApp, button, input, textarea {
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif !important;
     -webkit-font-smoothing: antialiased;
@@ -147,83 +146,114 @@ header[data-testid="stHeader"] {
     border-radius: 14px !important;
 }
 
-/* --- SLEEK BORDERLESS CHATGPT/CLAUDE SIDEBAR --- */
+/* --- EXACT REFERENCE SIDEBAR STYLING --- */
 section[data-testid="stSidebar"] {
-    background: #041518 !important;
-    border-right: 1px solid rgba(255, 255, 255, 0.07) !important;
+    background: #06191c !important;
+    border-right: 1px solid rgba(255, 255, 255, 0.06) !important;
+}
+section[data-testid="stSidebar"] > div:first-child {
+    padding-top: 1.1rem !important;
+    padding-left: 0.85rem !important;
+    padding-right: 0.85rem !important;
 }
 section[data-testid="stSidebar"] [data-testid="stVerticalBlock"] {
-    gap: 0.35rem !important;
+    gap: 0.22rem !important;
 }
 
-/* Primary "+ New Chat" Button (Subtle, Clean Pill) */
-section[data-testid="stSidebar"] button[kind="primary"] {
-    background: rgba(255, 255, 255, 0.06) !important;
-    color: #f4efe8 !important;
-    border: 1px solid rgba(255, 255, 255, 0.12) !important;
-    border-radius: 10px !important;
-    font-size: 13.5px !important;
-    font-weight: 500 !important;
-    padding: 8px 12px !important;
+/* Force ALL Sidebar Buttons to Snap Left Like the Screenshot */
+section[data-testid="stSidebar"] button {
+    width: 100% !important;
+    display: flex !important;
     justify-content: flex-start !important;
-    margin-bottom: 8px !important;
-    transition: background 0.15s ease !important;
+    align-items: center !important;
+    text-align: left !important;
+    border-radius: 10px !important;
+    padding: 8px 12px !important;
+    min-height: 38px !important;
+    font-size: 14px !important;
+    box-shadow: none !important;
+    transition: background 0.15s ease, color 0.15s ease !important;
+}
+section[data-testid="stSidebar"] button p {
+    text-align: left !important;
+    margin: 0 !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+}
+
+/* Active Thread Pill Highlight (Matches "Building ChatGPT AI Model" pill) */
+section[data-testid="stSidebar"] button[kind="primary"] {
+    background: rgba(255, 255, 255, 0.11) !important;
+    color: #ffffff !important;
+    border: none !important;
+    font-weight: 500 !important;
 }
 section[data-testid="stSidebar"] button[kind="primary"]:hover {
-    background: rgba(255, 255, 255, 0.11) !important;
-    border-color: rgba(255, 255, 255, 0.2) !important;
+    background: rgba(255, 255, 255, 0.15) !important;
 }
 
-/* Secondary Thread Items (Borderless, Left-Aligned Rows) */
+/* Inactive Threads & Action Rows ("New thread", past chats) */
 section[data-testid="stSidebar"] button[kind="secondary"] {
     background: transparent !important;
     border: none !important;
-    box-shadow: none !important;
-    color: #cbd5e1 !important;
-    border-radius: 8px !important;
-    font-size: 13.5px !important;
+    color: #d8e2e6 !important;
     font-weight: 400 !important;
-    padding: 6px 10px !important;
-    min-height: 34px !important;
-    justify-content: flex-start !important;
-    text-align: left !important;
-    transition: background 0.14s ease, color 0.14s ease !important;
 }
 section[data-testid="stSidebar"] button[kind="secondary"]:hover {
-    background: rgba(255, 255, 255, 0.07) !important;
+    background: rgba(255, 255, 255, 0.06) !important;
     color: #ffffff !important;
-    transform: none !important;
 }
 
-/* Borderless Sidebar Expanders (Spending & Task Logs) */
+/* Search Threads Input Box (Clean Borderless Look) */
+section[data-testid="stSidebar"] [data-testid="stTextInput"] input {
+    background: transparent !important;
+    border: none !important;
+    border-radius: 10px !important;
+    color: #e2e8f0 !important;
+    font-size: 14px !important;
+    padding: 8px 12px !important;
+}
+section[data-testid="stSidebar"] [data-testid="stTextInput"] input:focus,
+section[data-testid="stSidebar"] [data-testid="stTextInput"] input:hover {
+    background: rgba(255, 255, 255, 0.06) !important;
+    box-shadow: none !important;
+}
+section[data-testid="stSidebar"] [data-testid="stTextInput"] > div {
+    background: transparent !important;
+    border: none !important;
+}
+
+/* Sidebar Section Headers ("Logs", "Recent") */
+.sb-section-label {
+    font-size: 12px;
+    font-weight: 500;
+    color: #8fa3aa;
+    padding: 16px 12px 6px 12px;
+    letter-spacing: 0.1px;
+}
+
+/* Borderless Expanders ("Logs" & Bottom "Settings") */
 section[data-testid="stSidebar"] details {
     background: transparent !important;
     border: none !important;
-    border-radius: 8px !important;
-    padding: 0 !important;
 }
 section[data-testid="stSidebar"] summary {
-    padding: 7px 10px !important;
-    border-radius: 8px !important;
-    color: #cbd5e1 !important;
-    font-size: 13.5px !important;
-    font-weight: 500 !important;
-    transition: background 0.14s ease !important;
+    padding: 8px 12px !important;
+    border-radius: 10px !important;
+    color: #d8e2e6 !important;
+    font-size: 14px !important;
+    font-weight: 400 !important;
+    list-style: none !important;
 }
 section[data-testid="stSidebar"] summary:hover {
-    background: rgba(255, 255, 255, 0.07) !important;
+    background: rgba(255, 255, 255, 0.06) !important;
     color: #ffffff !important;
 }
-section[data-testid="stSidebar"] hr {
-    border-color: rgba(255, 255, 255, 0.08) !important;
-    margin: 10px 0 !important;
-}
-
-/* Minimal Log Entries Inside Drawers */
 .log-row {
     padding: 6px 10px;
     border-left: 2px solid #c4743b;
-    margin: 4px 0 6px 8px;
+    margin: 4px 0 6px 12px;
     font-size: 12.5px;
     color: #e2e8f0;
 }
@@ -277,7 +307,7 @@ section[data-testid="stSidebar"] hr {
     border-radius: 999px;
 }
 
-/* Centered Welcome Hero (New Empty Chat) */
+/* Centered Welcome Hero */
 .welcome-hero {
     text-align: center;
     max-width: 560px;
@@ -361,61 +391,42 @@ class CompanionResponse(BaseModel):
 logo_b64 = get_logo_base64()
 logo_path = "logo.png" if os.path.exists("logo.png") else ("Zuko.jpeg" if os.path.exists("Zuko.jpeg") else "🦦")
 
-# --- 4. SLEEK BORDERLESS SIDEBAR ---
+# --- 4. REFERENCE-STYLE SIDEBAR ---
 with st.sidebar:
-    brand_img = f'<img src="data:image/png;base64,{logo_b64}" style="width:28px;height:28px;border-radius:8px;border:1.5px solid #c4743b;">' if logo_b64 else '🦦'
+    # Top Brand Wordmark (Matches "Google" header placement)
+    brand_img = f'<img src="data:image/png;base64,{logo_b64}" style="width:26px;height:26px;border-radius:7px;border:1.5px solid #c4743b;">' if logo_b64 else '🦦'
     st.markdown(
         f"""
-        <div style="display:flex;align-items:center;gap:10px;padding:2px 4px 12px 4px;">
+        <div style="display:flex;align-items:center;gap:10px;padding:2px 10px 16px 10px;">
             {brand_img}
-            <span style="font-weight:700;font-size:17px;letter-spacing:-0.4px;color:#f4efe8;">Zuko</span>
+            <span style="font-weight:700;font-size:21px;letter-spacing:-0.5px;color:#f4efe8;">Zuko</span>
         </div>
         """,
         unsafe_allow_html=True,
     )
 
-    if st.button("＋  New chat", type="primary", use_container_width=True):
+    # Action 1: New thread (Matches "✎ New thread")
+    if st.button("✎   New thread", type="secondary", use_container_width=True):
         tid = str(uuid.uuid4())[:8]
-        st.session_state.threads[tid] = new_thread_data("New Chat")
+        st.session_state.threads[tid] = new_thread_data("New thread")
         st.session_state.active_thread = tid
         save_memory()
         st.rerun()
 
-    st.markdown("<div style='font-size:11px;font-weight:600;letter-spacing:0.6px;color:#64748b;padding:8px 10px 2px 10px;'>Recent</div>", unsafe_allow_html=True)
+    # Action 2: Search threads (Matches "🔍 Search threads")
+    search_query = st.text_input(
+        "Search threads",
+        placeholder="🔍   Search threads",
+        label_visibility="collapsed",
+    )
 
-    thread_items = list(reversed(list(st.session_state.threads.items())))
-    for tid, tdata in thread_items:
-        is_current = tid == st.session_state.active_thread
-        if len(st.session_state.threads) > 1:
-            c_title, c_del = st.columns([0.84, 0.16])
-            with c_title:
-                label = f"●  {tdata['title']}" if is_current else tdata["title"]
-                if st.button(label, key=f"sel_{tid}", use_container_width=True):
-                    st.session_state.active_thread = tid
-                    save_memory()
-                    st.rerun()
-            with c_del:
-                if st.button("×", key=f"del_{tid}", help="Delete chat"):
-                    del st.session_state.threads[tid]
-                    if st.session_state.active_thread == tid:
-                        st.session_state.active_thread = list(st.session_state.threads.keys())[-1]
-                    save_memory()
-                    st.rerun()
-        else:
-            label = f"●  {tdata['title']}" if is_current else tdata["title"]
-            if st.button(label, key=f"sel_{tid}", use_container_width=True):
-                st.session_state.active_thread = tid
-                save_memory()
-                st.rerun()
+    # Section 1: Logs (Matches "Notebooks" + "+ Add notebook" placement)
+    st.markdown("<div class='sb-section-label'>Logs</div>", unsafe_allow_html=True)
 
-    st.divider()
-    st.markdown("<div style='font-size:11px;font-weight:600;letter-spacing:0.6px;color:#64748b;padding:2px 10px 4px 10px;'>Logs</div>", unsafe_allow_html=True)
-
-    # Borderless Spending Log Drawer
     total_spent = sum(item["amount"] for item in st.session_state.spending_log)
-    with st.expander(f"💸  Spending · £{total_spent:.2f}", expanded=False):
+    with st.expander(f"＋   Spending log · £{total_spent:.2f}", expanded=False):
         if not st.session_state.spending_log:
-            st.caption("No spending logged yet.")
+            st.caption("Nothing logged yet.")
         else:
             for entry in reversed(st.session_state.spending_log[-10:]):
                 st.markdown(
@@ -427,16 +438,40 @@ with st.sidebar:
                 save_memory()
                 st.rerun()
 
-    # Borderless Task Log Drawer
-    with st.expander(f"✅  Tasks · {len(st.session_state.tasks)}", expanded=False):
+    with st.expander(f"＋   Task log · {len(st.session_state.tasks)}", expanded=False):
         if not st.session_state.tasks:
-            st.caption("No tasks logged yet.")
+            st.caption("No tasks yet.")
         else:
             for i, task in enumerate(st.session_state.tasks):
                 if st.checkbox(task, key=f"side_task_{i}_{task}"):
                     st.session_state.tasks.pop(i)
                     save_memory()
                     st.rerun()
+
+    # Section 2: Recent (Matches "Recent" + Rounded Active Pill)
+    st.markdown("<div class='sb-section-label'>Recent</div>", unsafe_allow_html=True)
+
+    thread_items = list(reversed(list(st.session_state.threads.items())))
+    for tid, tdata in thread_items:
+        if search_query and search_query.lower() not in tdata["title"].lower():
+            continue
+        is_current = tid == st.session_state.active_thread
+        btn_type = "primary" if is_current else "secondary"
+        if st.button(tdata["title"], key=f"sel_{tid}", type=btn_type, use_container_width=True):
+            st.session_state.active_thread = tid
+            save_memory()
+            st.rerun()
+
+    # Bottom Settings Drawer (Matches "⚙ Settings" at the bottom)
+    st.markdown("<div style='height: 36px;'></div>", unsafe_allow_html=True)
+    with st.expander("⚙   Settings", expanded=False):
+        if len(st.session_state.threads) > 1:
+            if st.button("Delete current thread", key="del_active"):
+                del st.session_state.threads[st.session_state.active_thread]
+                st.session_state.active_thread = list(st.session_state.threads.keys())[-1]
+                save_memory()
+                st.rerun()
+        st.caption(f"Model: Gemini Flash · Active mood: {st.session_state.mood}")
 
 # --- 5. TOP BANNER OR CENTERED WELCOME SCREEN ---
 current_thread = st.session_state.threads[st.session_state.active_thread]
@@ -515,7 +550,7 @@ if user_input:
     {history_text}
 
     Rules:
-    - Give a short, clean 2-3 word 'thread_title' summarizing this chat topic.
+    - Give a short, clean 2-4 word 'thread_title' summarizing this chat topic.
     - Only if the user mentions buying or spending money, set 'spent_amount' to the number and 'spent_item' to what they bought (otherwise 0 and "").
     - Only if they ask to add a task/reminder, put it in 'new_task' (otherwise "").
     - Only if they finished a task from the list, put its exact name in 'completed_task' (otherwise "").
@@ -563,7 +598,7 @@ if user_input:
             st.error(f"Error details: {last_error}")
             st.stop()
 
-    if current_thread["title"] in ["New Chat", "Welcome Chat"] and data.thread_title:
+    if current_thread["title"] in ["New thread", "New Chat", "Welcome Chat"] and data.thread_title:
         current_thread["title"] = data.thread_title
 
     if data.spent_amount > 0:
