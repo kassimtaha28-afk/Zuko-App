@@ -72,7 +72,7 @@ if "initialized" not in st.session_state:
         st.session_state[k] = v
     st.session_state.initialized = True
 
-# --- 2. CLEAN PROFESSIONAL CSS (VIA ST.HTML SO NOTHING GETS STRIPPED) ---
+# --- 2. EXACT REFERENCE SIDEBAR & RIVER LAGOON STYLING ---
 st.html("""
 <style>
 @import url('https://googleapis.com');
@@ -85,12 +85,20 @@ code, pre {
     font-family: 'JetBrains Mono', monospace !important;
 }
 
-/* Hide Streamlit Chrome */
-#MainMenu, footer, [data-testid="stToolbar"], [data-testid="stDecoration"], [data-testid="stStatusWidget"] {
+/* Keep Sidebar Toggle Accessible & Lock Sidebar Open on Desktop */
+#MainMenu, footer, [data-testid="stDecoration"], [data-testid="stStatusWidget"] {
     display: none !important;
 }
 header[data-testid="stHeader"] {
     background: transparent !important;
+}
+section[data-testid="stSidebar"] {
+    background: #06171a !important;
+    border-right: 1px solid rgba(255, 255, 255, 0.06) !important;
+    min-width: 265px !important;
+    max-width: 265px !important;
+    transform: none !important;
+    visibility: visible !important;
 }
 
 /* Main Deep Lagoon Canvas */
@@ -101,7 +109,7 @@ header[data-testid="stHeader"] {
     color: #f4efe8 !important;
 }
 
-/* Transparent Bottom Chat Bar */
+/* Seamless Transparent Bottom Chat Dock */
 [data-testid="stBottom"], [data-testid="stBottom"] > div {
     background: linear-gradient(to top, rgba(3, 16, 18, 0.96) 55%, rgba(3, 16, 18, 0) 100%) !important;
     border-top: none !important;
@@ -125,13 +133,7 @@ header[data-testid="stHeader"] {
     border-radius: 14px !important;
 }
 
-/* --- CLEAN SIDEBAR (MATCHES REFERENCE SCREENSHOT) --- */
-section[data-testid="stSidebar"] {
-    background: #06171a !important;
-    border-right: 1px solid rgba(255, 255, 255, 0.06) !important;
-    min-width: 260px !important;
-    max-width: 260px !important;
-}
+/* --- SIDEBAR LAYOUT (MATCHES REFERENCE SCREENSHOT) --- */
 section[data-testid="stSidebar"] > div:first-child {
     padding: 1.25rem 0.75rem !important;
 }
@@ -139,7 +141,7 @@ section[data-testid="stSidebar"] [data-testid="stVerticalBlock"] {
     gap: 2px !important;
 }
 
-/* Every Sidebar Row Button: Borderless, Left-Aligned, Crisp Spacing */
+/* Borderless Left-Aligned Menu Rows */
 section[data-testid="stSidebar"] .stButton > button {
     width: 100% !important;
     background: transparent !important;
@@ -155,21 +157,21 @@ section[data-testid="stSidebar"] .stButton > button {
     color: #d6e0e4 !important;
     font-size: 14px !important;
     font-weight: 400 !important;
-    transition: background 0.15s ease, color 0.15s ease !important;
+    transition: background 0.14s ease, color 0.14s ease !important;
 }
 section[data-testid="stSidebar"] .stButton > button:hover {
     background: rgba(255, 255, 255, 0.06) !important;
     color: #ffffff !important;
 }
 
-/* Active Selected Row Pill (Exact Reference Highlight) */
+/* Rounded Active Highlight Pill */
 section[data-testid="stSidebar"] .stButton > button[kind="primary"] {
-    background: rgba(255, 255, 255, 0.11) !important;
+    background: rgba(255, 255, 255, 0.12) !important;
     color: #ffffff !important;
     font-weight: 500 !important;
 }
 section[data-testid="stSidebar"] .stButton > button[kind="primary"]:hover {
-    background: rgba(255, 255, 255, 0.15) !important;
+    background: rgba(255, 255, 255, 0.16) !important;
 }
 
 /* Force Text Inside Buttons to Snap Left */
@@ -184,7 +186,7 @@ section[data-testid="stSidebar"] .stButton > button p {
     text-overflow: ellipsis !important;
 }
 
-/* Completely Flat Borderless Search Input (No Brown Focus Box) */
+/* Borderless Search Threads Input */
 section[data-testid="stSidebar"] [data-testid="stTextInput"] {
     margin-top: 2px !important;
 }
@@ -219,7 +221,7 @@ section[data-testid="stSidebar"] input::placeholder {
     opacity: 0.85 !important;
 }
 
-/* Sidebar Section Headers */
+/* Section Labels ("Workspace", "Recent") */
 .sb-section {
     font-size: 12px;
     font-weight: 500;
@@ -413,7 +415,7 @@ with st.sidebar:
         label_visibility="collapsed",
     )
 
-    # Workspace Views (Pure Left-Aligned Menu Rows — No Radio Dots)
+    # Workspace Views
     st.html("<div class='sb-section'>Workspace</div>")
     total_spent = sum(item["amount"] for item in st.session_state.spending_log)
 
@@ -465,6 +467,18 @@ with st.sidebar:
             st.session_state.view = "Chat"
             save_memory()
             st.rerun()
+
+    # Bottom Settings Row
+    st.html("<div style='height: 32px;'></div>")
+    if st.button(
+        "⚙   Settings & Budget",
+        key="nav_settings",
+        type="secondary",
+        use_container_width=True,
+    ):
+        st.session_state.view = "Expenses"
+        save_memory()
+        st.rerun()
 
 # --- 5. VIEW 1: EXPENSES & BUDGET DASHBOARD ---
 if st.session_state.view == "Expenses":
