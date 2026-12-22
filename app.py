@@ -1,4 +1,5 @@
-import hashlib, hmac, io, json, os, re, uuid
+
+import base64, hashlib, hmac, io, json, os, re, uuid
 from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -6,7 +7,7 @@ from zoneinfo import ZoneInfo
 import streamlit as st
 from google import genai
 from google.genai import types
-from PIL import Image
+from PIL import Image, ImageChops, ImageDraw
 
 LOGO = "logo.png"
 DATA = Path("user_data")
@@ -20,7 +21,30 @@ PLANS = {
     "Zuko Pro": ("£49", None, "Unlimited, for heavy professional use"),
 }
 
-icon = Image.open(LOGO) if os.path.exists(LOGO) else "🦦"
+@st.cache_data
+def load_logo():
+    """Trim any white border from the logo and round its corners."""
+    if not os.path.exists(LOGO):
+        return None
+    img = Image.open(LOGO).convert("RGBA")
+    flat = Image.new("RGBA", img.size, "white")
+    flat.alpha_composite(img)
+    white = Image.new("RGB", img.size, "white")
+    diff = ImageChops.difference(flat.convert("RGB"), white).convert("L")
+    img = img.crop(diff.point(lambda v: 255 if v > 24 else 0).getbbox())
+    mask = Image.new("L", img.size, 0)
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, img.width - 1, img.height - 1), img.width // 5, fill=255)
+    img.putalpha(ImageChops.multiply(img.getchannel("A"), mask))
+    img.thumbnail((256, 256))
+    return img
+
+logo = load_logo()
+icon = logo or "🦦"
+src = ""
+if logo:
+    buf = io.BytesIO()
+    logo.save(buf, "PNG")
+    src = "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
 st.set_page_config("Zuko", page_icon=icon, layout="wide", initial_sidebar_state="auto")
 
 # ---------- Style ----------
@@ -49,6 +73,19 @@ header[data-testid="stHeader"]{background:transparent}
 .st-key-auth [data-baseweb="input"],.st-key-auth [data-baseweb="base-input"],.st-key-auth input{background:#fff!important;color:#111!important}
 .st-key-auth button{background:#111;border-radius:999px}
 .st-key-auth button p{color:#fff!important}
+[data-testid="stSidebar"] .stButton button>div{justify-content:flex-start}
+[data-testid="stSidebar"] [data-testid="stExpander"] details{border:0}
+[data-testid="stSidebar"] [data-testid="stExpander"] summary{border-radius:10px}
+[data-testid="stSidebar"] [data-testid="stExpander"] summary:hover{background:#152321}
+[data-testid="stSidebar"] [data-testid="stVerticalBlock"]{gap:.45rem}
+[data-testid="stSidebar"] input{background:#121f1d}
+.brand{display:flex;align-items:center;gap:.7rem;font-size:1.3rem;font-weight:700;margin-bottom:.6rem}
+.brand img{width:38px}
+.hero{text-align:center;margin-top:11vh;margin-bottom:1.6rem}
+.hero img{width:92px;box-shadow:0 8px 40px rgba(95,208,192,.22);border-radius:20%}
+.hero div{font-size:clamp(1.6rem,3.5vw,2.3rem);font-weight:600;margin-top:1.2rem}
+.st-key-starters button{min-height:3.4rem;border-radius:14px;background:#111d1b;border:1px solid #223533}
+.st-key-starters button:hover{border-color:#5fd0c0}
 </style>""" + f'<div class="drops">{drops}</div>', unsafe_allow_html=True)
 
 # ---------- Storage ----------
@@ -163,9 +200,8 @@ def ask(prompt, files):
 
 # ---------- Sidebar ----------
 with st.sidebar:
-    if os.path.exists(LOGO):
-        st.image(LOGO, width=72)
-    st.subheader("Zuko")
+    mark = f'<img src="{src}" alt="">' if src else ""
+    st.markdown(f'<div class="brand">{mark}Zuko</div>', unsafe_allow_html=True)
     st.button("New chat", icon=":material/edit_square:", on_click=go, args=("chat",), width="stretch")
     query = st.text_input("Search chats", placeholder="Search chats", label_visibility="collapsed").lower()
 
@@ -199,12 +235,13 @@ with st.sidebar:
                          [("email.txt", "text/plain", email_text.encode())])
             S.page, S.nonce = "chat", S.nonce + 1
 
-    attached = st.file_uploader("Attach image, PDF or file", FILE_TYPES,
-                                accept_multiple_files=True, key=f"att{S.nonce}")
-    voice = st.audio_input("Voice note", key=f"voice{S.voice}")
-    if voice and st.button("Send voice note", icon=":material/send:"):
-        S.pending = ("Listen to my voice note and respond to it.", [read(voice)])
-        S.page, S.voice = "chat", S.voice + 1
+    with st.expander("Attach and record", icon=":material/attach_file:"):
+        attached = st.file_uploader("Attach image, PDF or file", FILE_TYPES,
+                                    accept_multiple_files=True, key=f"att{S.nonce}")
+        voice = st.audio_input("Voice note", key=f"voice{S.voice}")
+        if voice and st.button("Send voice note", icon=":material/send:"):
+            S.pending = ("Listen to my voice note and respond to it.", [read(voice)])
+            S.page, S.voice = "chat", S.voice + 1
 
     with st.expander("Custom memory", icon=":material/psychology:"):
         memory = st.text_area("What should Zuko remember?", D["memory"], max_chars=2000)
@@ -286,8 +323,18 @@ elif S.page == "auth":
 else:
     msgs = D["threads"].get(S.tid, {}).get("messages", [])
     if not msgs and not S.pending:
-        st.markdown("<h2 style='text-align:center;margin-top:22vh'>What can Zuko help with?</h2>",
+        mark = f'<img src="{src}" alt="Zuko">' if src else ""
+        st.markdown(f'<div class="hero">{mark}<div>What can Zuko help with?</div></div>',
                     unsafe_allow_html=True)
+        starters = {
+            "Plan my week": "Help me plan my week. Ask me what's on first.",
+            "Draft an email": "Help me draft an email. Ask me who it's for first.",
+            "Today's news": "Search the web and summarise today's top UK news.",
+            "Explain a topic": "I'd like you to explain a topic simply. Ask me which one.",
+        }
+        with st.container(key="starters"):
+            for col, (label, text) in zip(st.columns(4), starters.items()):
+                col.button(label, width="stretch", on_click=S.__setitem__, args=("pending", (text, [])))
     for m in msgs:
         bot = m["role"] == "model"
         with st.chat_message("assistant" if bot else "user", avatar=icon if bot else None):
