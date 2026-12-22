@@ -1,16 +1,19 @@
 import base64
+import hashlib
 import json
 import os
+import re
 import uuid
+from datetime import date
 from PIL import Image
 import streamlit as st
 from google import genai
 from google.genai import types
 
-# --- 1. CONFIG & THREAD STORAGE ---
+# --- 1. CONFIG & PER-USER STORAGE ---
 APP_NAME = "Zuko"
 API_KEY = st.secrets["GEMINI_API_KEY"]
-THREADS_FILE = "zuko_chats.json"
+USERS_FILE = "zuko_users.json"
 
 st.set_page_config(
     page_title=APP_NAME,
@@ -29,32 +32,59 @@ def get_logo_base64():
 logo_b64 = get_logo_base64()
 logo_path = "logo.png" if os.path.exists("logo.png") else ("Zuko.jpeg" if os.path.exists("Zuko.jpeg") else "🦦")
 
-def load_threads():
-    if os.path.exists(THREADS_FILE):
-        with open(THREADS_FILE, "r") as f:
+def hash_pw(pw: str) -> str:
+    return hashlib.sha256(pw.encode("utf-8")).hexdigest()
+
+def load_users() -> dict:
+    if os.path.exists(USERS_FILE):
+        with open(USERS_FILE, "r") as f:
+            return json.load(f)
+    return {}
+
+def save_users(users: dict):
+    with open(USERS_FILE, "w") as f:
+        json.dump(users, f, indent=2)
+
+def user_file(username: str) -> str:
+    safe = re.sub(r"[^a-zA-Z0-9_-]", "_", username.lower())
+    return f"zuko_chats_{safe}.json"
+
+def load_user_state(username: str):
+    path = user_file(username)
+    if os.path.exists(path):
+        with open(path, "r") as f:
             data = json.load(f)
             if data.get("threads"):
-                return data
+                st.session_state.active = data["active"]
+                st.session_state.threads = data["threads"]
+                st.session_state.plan = data.get("plan", "Free")
+                return
     first_id = str(uuid.uuid4())[:8]
-    return {
-        "active": first_id,
-        "threads": {first_id: {"title": "New chat", "messages": []}},
-    }
+    st.session_state.active = first_id
+    st.session_state.threads = {first_id: {"title": "New chat", "messages": []}}
+    st.session_state.plan = "Free"
 
-def save_threads():
-    with open(THREADS_FILE, "w") as f:
+def save_user_state():
+    username = st.session_state.get("current_user", "guest")
+    with open(user_file(username), "w") as f:
         json.dump(
-            {"active": st.session_state.active, "threads": st.session_state.threads},
+            {
+                "active": st.session_state.active,
+                "threads": st.session_state.threads,
+                "plan": st.session_state.plan,
+            },
             f,
             indent=2,
         )
 
+if "current_user" not in st.session_state:
+    st.session_state.current_user = "guest"
+if "page" not in st.session_state:
+    st.session_state.page = "Chat"
 if "threads" not in st.session_state:
-    saved = load_threads()
-    st.session_state.active = saved["active"]
-    st.session_state.threads = saved["threads"]
+    load_user_state(st.session_state.current_user)
 
-# --- 2. CLEAN CHATGPT-STYLE UI WITH ZUKO OTTER PALETTE ---
+# --- 2. EXACT CHATGPT LAYOUT + ZUKO RIVER ATMOSPHERE & WATER DROPS ---
 st.html("""
 <style>
 @import url('https://googleapis.com');
@@ -77,10 +107,46 @@ header[data-testid="stHeader"] {
     background: transparent !important;
 }
 
-/* Deep Forest-Slate Background */
+/* Deep Forest-Lagoon Background */
 .stApp {
-    background: #0b1312 !important;
+    background:
+        radial-gradient(ellipse 70% 45% at 55% -5%, rgba(45, 212, 191, 0.14) 0%, transparent 70%),
+        #0b1312 !important;
     color: #ececec !important;
+}
+
+/* Ambient Rising Water Drops */
+.water-bg {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    overflow: hidden;
+    z-index: 0;
+}
+.drop {
+    position: absolute;
+    bottom: -40px;
+    background: rgba(94, 234, 212, 0.11);
+    border: 1px solid rgba(94, 234, 212, 0.24);
+    border-radius: 50%;
+    animation: rise 13s infinite ease-in;
+}
+.drop:nth-child(1) { width: 12px; height: 12px; left: 22%; animation-duration: 11s; }
+.drop:nth-child(2) { width: 20px; height: 20px; left: 42%; animation-duration: 15s; animation-delay: 2s; }
+.drop:nth-child(3) { width: 9px; height: 9px; left: 64%; animation-duration: 9.5s; animation-delay: 4s; }
+.drop:nth-child(4) { width: 16px; height: 16px; left: 80%; animation-duration: 14s; animation-delay: 1s; }
+.drop:nth-child(5) { width: 14px; height: 14px; left: 91%; animation-duration: 12s; animation-delay: 3s; }
+
+@keyframes rise {
+    0% { transform: translateY(0) scale(1); opacity: 0; }
+    25% { opacity: 0.7; }
+    100% { transform: translateY(-100vh) scale(1.15); opacity: 0; }
+}
+
+@keyframes otter-float {
+    0% { transform: translateY(0px); }
+    50% { transform: translateY(-6px); }
+    100% { transform: translateY(0px); }
 }
 
 .block-container {
@@ -89,7 +155,7 @@ header[data-testid="stHeader"] {
     padding-bottom: 110px !important;
 }
 
-/* Left Sidebar */
+/* --- CHATGPT-STYLE LEFT SIDEBAR --- */
 section[data-testid="stSidebar"] {
     background: #070d0c !important;
     border-right: 1px solid rgba(255, 255, 255, 0.07) !important;
@@ -120,7 +186,7 @@ section[data-testid="stSidebar"] .stButton > button:hover {
     color: #ffffff !important;
 }
 section[data-testid="stSidebar"] .stButton > button[kind="primary"] {
-    background: rgba(255, 255, 255, 0.10) !important;
+    background: rgba(255, 255, 255, 0.11) !important;
     color: #ffffff !important;
     font-weight: 500 !important;
 }
@@ -140,6 +206,7 @@ section[data-testid="stSidebar"] [data-baseweb="input"],
 section[data-testid="stSidebar"] [data-baseweb="base-input"],
 section[data-testid="stSidebar"] [data-baseweb="input"] > div {
     background: transparent !important;
+    background-color: transparent !important;
     border: none !important;
     box-shadow: none !important;
     border-radius: 10px !important;
@@ -156,11 +223,32 @@ section[data-testid="stSidebar"] input {
     padding: 8px 12px !important;
 }
 
+/* Borderless Sidebar Expander (Attach Image / Receipt) */
+section[data-testid="stSidebar"] details {
+    background: transparent !important;
+    border: none !important;
+}
+section[data-testid="stSidebar"] summary {
+    padding: 8px 12px !important;
+    border-radius: 10px !important;
+    color: #d1d5db !important;
+    font-size: 13.5px !important;
+    font-weight: 400 !important;
+}
+section[data-testid="stSidebar"] summary:hover {
+    background: rgba(255, 255, 255, 0.06) !important;
+    color: #ffffff !important;
+}
+section[data-testid="stSidebar"] hr {
+    border-color: rgba(255, 255, 255, 0.08) !important;
+    margin: 10px 0 !important;
+}
+
 .sb-label {
     font-size: 11.5px;
     font-weight: 600;
     color: #6b7280;
-    padding: 16px 12px 4px 12px;
+    padding: 14px 12px 4px 12px;
 }
 
 /* Chat Bubbles */
@@ -200,7 +288,36 @@ div[data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) {
     color: #ffffff !important;
     border-radius: 50% !important;
 }
+
+/* Subscription Cards */
+.plan-card {
+    background: #111b19;
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: 18px;
+    padding: 18px 20px;
+    margin-bottom: 12px;
+}
+.plan-card.plus {
+    border: 1.5px solid #c4743b;
+    background: linear-gradient(155deg, #1b1915 0%, #111b19 100%);
+}
+.plan-badge {
+    display: inline-block;
+    background: rgba(196, 116, 59, 0.22);
+    color: #f7d9b9;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 999px;
+    margin-bottom: 6px;
+}
 </style>
+
+<div class="water-bg">
+    <div class="drop"></div><div class="drop"></div>
+    <div class="drop"></div><div class="drop"></div>
+    <div class="drop"></div>
+</div>
 """)
 
 # --- 3. GEMINI HELPER ---
@@ -226,7 +343,6 @@ def ask_zuko(messages, uploaded_image=None):
         "homework, or reading receipts and images. Give clear, direct, well-structured answers."
     )
 
-    # Build conversation history
     contents = []
     for m in messages[:-1]:
         role = "user" if m["role"] == "user" else "model"
@@ -251,7 +367,8 @@ def ask_zuko(messages, uploaded_image=None):
             last_err = f"({model_name}): {e}"
     return None, last_err
 
-# --- 4. LEFT SIDEBAR ---
+# --- 4. CHATGPT-STYLE LEFT SIDEBAR ---
+attached_img = None
 with st.sidebar:
     brand_img = f'<img src="data:image/png;base64,{logo_b64}" style="width:26px;height:26px;border-radius:7px;border:1.5px solid #c4743b;">' if logo_b64 else '🦦'
     st.html(f"""
@@ -262,69 +379,193 @@ with st.sidebar:
     """)
 
     if st.button("✎   New chat", key="new_chat", type="secondary", use_container_width=True):
+        st.session_state.page = "Chat"
         curr = st.session_state.threads[st.session_state.active]
         if len(curr["messages"]) > 0:
             tid = str(uuid.uuid4())[:8]
             st.session_state.threads[tid] = {"title": "New chat", "messages": []}
             st.session_state.active = tid
-            save_threads()
-            st.rerun()
+        save_user_state()
+        st.rerun()
 
     search_q = st.text_input("Search", placeholder="🔍   Search chats", label_visibility="collapsed")
 
+    # Attach Image / Receipt cleanly inside the sidebar
+    with st.expander("📎   Attach image / receipt", expanded=False):
+        img_file = st.file_uploader("Upload", type=["png", "jpg", "jpeg", "webp"], label_visibility="collapsed")
+        if img_file is not None:
+            attached_img = Image.open(img_file)
+            st.image(attached_img, use_container_width=True)
+
+    # Recent Threads
     st.html("<div class='sb-label'>Recent</div>")
     for tid, tdata in reversed(list(st.session_state.threads.items())):
-        is_curr = tid == st.session_state.active
-        if len(tdata["messages"]) == 0 and not is_curr:
+        is_curr = (tid == st.session_state.active) and (st.session_state.page == "Chat")
+        if len(tdata["messages"]) == 0 and tid != st.session_state.active:
             continue
         if search_q and search_q.lower() not in tdata["title"].lower():
             continue
         if st.button(tdata["title"], key=f"t_{tid}", type="primary" if is_curr else "secondary", use_container_width=True):
             st.session_state.active = tid
-            save_threads()
+            st.session_state.page = "Chat"
+            save_user_state()
             st.rerun()
 
-# --- 5. MAIN CHAT AREA ---
-current = st.session_state.threads[st.session_state.active]
+    # Bottom Sidebar: Subscriptions & Sign Up / Log In
+    st.divider()
+    if st.button(
+        f"⭐   Upgrade plan ({st.session_state.plan})",
+        key="sb_plans",
+        type="primary" if st.session_state.page == "Plans" else "secondary",
+        use_container_width=True,
+    ):
+        st.session_state.page = "Plans"
+        st.rerun()
 
-if len(current["messages"]) == 0:
-    hero_img = f'<img src="data:image/png;base64,{logo_b64}" style="width:72px;height:72px;border-radius:20px;border:2px solid #c4743b;margin-bottom:14px;">' if logo_b64 else '<div style="font-size:56px;">🦦</div>'
-    st.html(f"""
-        <div style="text-align:center;margin:90px auto 24px auto;max-width:480px;">
-            {hero_img}
-            <h2 style="margin:0;font-weight:600;font-size:26px;letter-spacing:-0.5px;color:#f3f4f6;">What can I help with?</h2>
+    account_label = (
+        "👤   Sign up / Log in"
+        if st.session_state.current_user == "guest"
+        else f"👤   @{st.session_state.current_user}"
+    )
+    if st.button(
+        account_label,
+        key="sb_auth",
+        type="primary" if st.session_state.page == "Account" else "secondary",
+        use_container_width=True,
+    ):
+        st.session_state.page = "Account"
+        st.rerun()
+
+# ==============================================================================
+# VIEW A: SUBSCRIPTION PLANS (FREE · ZUKO PLUS · ZUKO PRO)
+# ==============================================================================
+if st.session_state.page == "Plans":
+    st.markdown("## ⭐ Zuko Plans")
+    st.caption("Choose the plan that fits how you use Zuko.")
+
+    plans = [
+        ("Free", "£0 / month", "Starter", "• Standard Zuko chat & memory\n• Basic receipt & image reading\n• Unlimited chat threads"),
+        ("Zuko Plus", "£4.99 / month", "Most Popular", "• Faster responses & priority access\n• Unlimited receipt, homework & email scans\n• Custom budgeting & planner prompts"),
+        ("Zuko Pro", "£9.99 / month", "Power User", "• Everything in Zuko Plus\n• Highest daily usage limits\n• Early access to new Zuko features"),
+    ]
+    for name, price, badge, perks in plans:
+        is_act = st.session_state.plan == name
+        cls = "plan-card plus" if name == "Zuko Plus" else "plan-card"
+        st.html(f"""
+        <div class='{cls}'>
+            <span class='plan-badge'>{badge}</span>
+            <div style='display:flex;justify-content:space-between;align-items:center;'>
+                <span style='font-size:19px;font-weight:700;'>{name}</span>
+                <span style='font-size:16px;font-weight:700;color:#2dd4bf;'>{price}</span>
+            </div>
+            <div style='color:#d1d5db;font-size:13.5px;white-space:pre-line;margin-top:8px;line-height:1.6;'>{perks}</div>
         </div>
-    """)
+        """)
+        if st.button(
+            f"{'✓ Current Plan' if is_act else 'Select ' + name}",
+            key=f"sel_plan_{name}",
+            use_container_width=True,
+        ):
+            st.session_state.plan = name
+            save_user_state()
+            st.rerun()
 
-for msg in current["messages"]:
-    with st.chat_message(msg["role"], avatar=logo_path if msg["role"] == "assistant" else "🧑"):
-        st.write(msg["content"])
+    if st.button("← Back to Chat"):
+        st.session_state.page = "Chat"
+        st.rerun()
 
-# Optional image/receipt attachment
-attached_img = None
-with st.popover("＋ Attach image or receipt", use_container_width=False):
-    img_file = st.file_uploader("Upload image", type=["png", "jpg", "jpeg", "webp"], label_visibility="collapsed")
-    if img_file is not None:
-        attached_img = Image.open(img_file)
-        st.image(attached_img, width=180)
+# ==============================================================================
+# VIEW B: SIGN UP / LOG IN ACCOUNT
+# ==============================================================================
+elif st.session_state.page == "Account":
+    st.markdown("## 👤 Account")
 
-if prompt := st.chat_input(f"Ask {APP_NAME} anything..."):
-    current["messages"].append({"role": "user", "content": prompt})
-    if current["title"] == "New chat":
-        current["title"] = prompt[:32] + ("..." if len(prompt) > 32 else "")
+    if st.session_state.current_user == "guest":
+        st.caption("Sign up or log in so your Zuko chats and plan stay saved privately under your account.")
+        mode = st.radio("Action", ["Log In", "Sign Up"], horizontal=True, label_visibility="collapsed")
+        uname = st.text_input("Username or Email", placeholder="e.g., kassim")
+        upass = st.text_input("Password", type="password", placeholder="Enter password")
 
-    with st.chat_message("user", avatar="🧑"):
-        st.write(prompt)
-        if attached_img is not None:
-            st.image(attached_img, width=200)
+        if mode == "Sign Up":
+            if st.button("Create Account", type="primary", use_container_width=True):
+                users = load_users()
+                clean = uname.strip().lower()
+                if not clean or not upass:
+                    st.warning("Please enter both a username and password.")
+                elif clean in users:
+                    st.error("That username already exists—switch to Log In.")
+                else:
+                    users[clean] = {"pw": hash_pw(upass), "created": str(date.today())}
+                    save_users(users)
+                    st.session_state.current_user = clean
+                    load_user_state(clean)
+                    st.session_state.page = "Chat"
+                    st.rerun()
+        else:
+            if st.button("Log In", type="primary", use_container_width=True):
+                users = load_users()
+                clean = uname.strip().lower()
+                if clean in users and users[clean]["pw"] == hash_pw(upass):
+                    st.session_state.current_user = clean
+                    load_user_state(clean)
+                    st.session_state.page = "Chat"
+                    st.rerun()
+                else:
+                    st.error("Incorrect username or password.")
+    else:
+        st.html(f"""
+        <div class='plan-card'>
+            <div style='font-size:12px;color:#2dd4bf;font-weight:600;'>SIGNED IN AS</div>
+            <div style='font-size:21px;font-weight:700;margin-top:2px;'>@{st.session_state.current_user}</div>
+            <div style='font-size:13.5px;color:#9ca3af;margin-top:4px;'>Active Plan: <b>{st.session_state.plan}</b></div>
+        </div>
+        """)
+        if st.button("Log Out", use_container_width=True):
+            st.session_state.current_user = "guest"
+            load_user_state("guest")
+            st.session_state.page = "Chat"
+            st.rerun()
 
-    with st.chat_message("assistant", avatar=logo_path):
-        with st.spinner(""):
-            reply, err = ask_zuko(current["messages"], uploaded_image=attached_img)
-            if reply:
-                st.write(reply)
-                current["messages"].append({"role": "assistant", "content": reply})
-                save_threads()
-                st.rerun()
-            else:
-                st.error(f"Error: {err}")
+    if st.button("← Back to Chat"):
+        st.session_state.page = "Chat"
+        st.rerun()
+
+# ==============================================================================
+# VIEW C: MAIN CLEAN CHATGPT-STYLE CHAT
+# ==============================================================================
+else:
+    current = st.session_state.threads[st.session_state.active]
+
+    if len(current["messages"]) == 0:
+        hero_img = f'<img src="data:image/png;base64,{logo_b64}" style="width:74px;height:74px;border-radius:20px;border:2px solid #c4743b;margin-bottom:14px;animation:otter-float 3.4s ease-in-out infinite;">' if logo_b64 else '<div style="font-size:56px;">🦦</div>'
+        st.html(f"""
+            <div style="text-align:center;margin:110px auto 24px auto;max-width:480px;">
+                {hero_img}
+                <h2 style="margin:0;font-weight:600;font-size:26px;letter-spacing:-0.5px;color:#f3f4f6;">What can I help with?</h2>
+            </div>
+        """)
+
+    for msg in current["messages"]:
+        with st.chat_message(msg["role"], avatar=logo_path if msg["role"] == "assistant" else "🧑"):
+            st.write(msg["content"])
+
+    if prompt := st.chat_input(f"Ask {APP_NAME} anything..."):
+        current["messages"].append({"role": "user", "content": prompt})
+        if current["title"] == "New chat":
+            current["title"] = prompt[:32] + ("..." if len(prompt) > 32 else "")
+
+        with st.chat_message("user", avatar="🧑"):
+            st.write(prompt)
+            if attached_img is not None:
+                st.image(attached_img, width=200)
+
+        with st.chat_message("assistant", avatar=logo_path):
+            with st.spinner(""):
+                reply, err = ask_zuko(current["messages"], uploaded_image=attached_img)
+                if reply:
+                    st.write(reply)
+                    current["messages"].append({"role": "assistant", "content": reply})
+                    save_user_state()
+                    st.rerun()
+                else:
+                    st.error(f"Error: {err}")
