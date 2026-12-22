@@ -310,4 +310,3 @@ else:
         if attached:
             S.nonce += 1
         ask(typed.text or "Describe these files.", files)
-```
