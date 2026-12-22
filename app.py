@@ -86,6 +86,29 @@ html, body, .stApp, p, li, h1, h2, h3, label, input, textarea, button {
 header[data-testid="stHeader"] { background: transparent; }
 .block-container { max-width: 960px; position: relative; z-index: 1; padding-bottom: 7.5rem; }
 
+/* Kill Streamlit's default red accents everywhere */
+[data-testid="stBaseButton-primary"],
+button[kind="primary"],
+[data-testid="stFormSubmitButton"] button {
+  background: linear-gradient(135deg, #3fb8a8, #7ef0df) !important;
+  border: 0 !important;
+  color: #051311 !important;
+  font-weight: 600 !important;
+}
+[data-testid="stBaseButton-primary"] p,
+button[kind="primary"] p,
+[data-testid="stFormSubmitButton"] button p {
+  color: #051311 !important;
+}
+[data-baseweb="radio"] [aria-checked="true"] > div:first-child {
+  border-color: var(--accent) !important;
+  background-color: var(--accent) !important;
+}
+input:focus, textarea:focus {
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 0 1px var(--accent) !important;
+}
+
 /* Custom thin scrollbars */
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
@@ -120,76 +143,4 @@ header[data-testid="stHeader"] { background: transparent; }
   transition: all 0.18s ease;
 }
 [data-testid="stSidebar"] .stButton button > div { justify-content: flex-start; }
-[data-testid="stSidebar"] .stButton button:hover {
-  background: rgba(25, 42, 39, 0.75); border-color: var(--border);
-}
-[data-testid="stSidebar"] .stButton button[kind="primary"] {
-  background: rgba(95, 208, 192, 0.14);
-  border-color: rgba(95, 208, 192, 0.30);
-  color: #b7f5ec; border-radius: 10px;
-}
-[data-testid="stSidebar"] [data-testid="stExpander"] details {
-  border: 0; background: transparent;
-}
-[data-testid="stSidebar"] [data-testid="stExpander"] summary {
-  border-radius: 10px; transition: background 0.15s ease;
-}
-[data-testid="stSidebar"] [data-testid="stExpander"] summary:hover {
-  background: rgba(25, 42, 39, 0.65);
-}
-[data-testid="stSidebar"] [data-testid="stVerticalBlock"] { gap: .4rem; }
-[data-testid="stSidebar"] input {
-  background: rgba(17, 29, 27, 0.85) !important;
-  border: 1px solid var(--border) !important;
-  border-radius: 10px !important;
-}
-[data-testid="stProgress"] > div > div > div > div {
-  background: linear-gradient(90deg, #3ba89a, #7ef0df) !important;
-}
-
-/* Brand mark */
-.brand {
-  display: flex; align-items: center; gap: .7rem;
-  font-size: 1.35rem; font-weight: 800; letter-spacing: -0.02em;
-  margin-bottom: .75rem;
-  background: linear-gradient(120deg, #ffffff 30%, #7ef0df 100%);
-  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
-}
-.brand img { width: 36px; border-radius: 10px; box-shadow: 0 4px 16px var(--accent-glow); }
-
-/* Hero */
-.hero { text-align: center; margin-top: 9vh; margin-bottom: 2rem; }
-.hero img {
-  width: 96px; border-radius: 22%;
-  box-shadow: 0 12px 48px rgba(95, 208, 192, 0.28);
-  animation: float 5s ease-in-out infinite;
-}
-@keyframes float {
-  0%, 100% { transform: translateY(0px); }
-  50% { transform: translateY(-6px); }
-}
-.hero-title {
-  font-size: clamp(1.85rem, 4vw, 2.65rem); font-weight: 700;
-  letter-spacing: -0.03em; margin-top: 1.3rem;
-  background: linear-gradient(135deg, #ffffff 25%, #84e8d9 100%);
-  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
-}
-.hero-sub {
-  color: var(--muted); font-size: 1rem; margin-top: 0.45rem; font-weight: 400;
-}
-
-/* Starter cards */
-.st-key-starters button {
-  min-height: 4.2rem; border-radius: 16px;
-  background: var(--surface); border: 1px solid var(--border);
-  backdrop-filter: blur(10px);
-  font-weight: 500; transition: all 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.2);
-}
-.st-key-starters button:hover {
-  border-color: var(--accent); background: var(--surface-hover);
-  transform: translateY(-3px);
-  box-shadow: 0 10px 28px rgba(95, 208, 192, 0.14);
-}
-
-/* Chat messages */
+[data-testid="stSidebar"] .st
