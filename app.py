@@ -169,7 +169,9 @@ input:focus, textarea:focus {
   border: 1px solid var(--border) !important;
   border-radius: 10px !important;
 }
-[data-testid="stProgress"] > div > div > div > div {
+[data-testid="stProgress"] > div > div > div > div,
+[data-testid="stProgress"] > div > div,
+[data-testid="stProgress"] [role="progressbar"] > div {
   background: linear-gradient(90deg, #3ba89a, #7ef0df) !important;
 }
 
@@ -276,7 +278,11 @@ input:focus, textarea:focus {
 }
 .st-key-auth button p { color: #051311 !important; font-weight: 600 !important; }
 
-/* Pricing cards */
+/* Pricing cards (auto-height, no inner scrollbars) */
+[data-testid="stVerticalBlockBorderWrapper"]:has(.plan-card) {
+  overflow: visible !important;
+  height: auto !important;
+}
 .plan-badge {
   display: inline-block; font-size: 0.7rem; font-weight: 700;
   text-transform: uppercase; letter-spacing: 0.06em;
@@ -479,22 +485,30 @@ if S.page == "pricing":
     st.write("")
     allow_demo = bool(st.secrets.get("allow_demo_plans", True))
     for col, (name, (price, credits, desc, badge)) in zip(st.columns(4), PLANS.items()):
-        with col.container(border=True, height=350):
-            if badge:
-                st.markdown(f'<span class="plan-badge">{badge}</span>', unsafe_allow_html=True)
-            else:
-                st.markdown('<div style="height:1.65rem"></div>', unsafe_allow_html=True)
-            st.subheader(name)
-            st.markdown(f"## {price} <span style='font-size:0.9rem;color:#8ea8a4;font-weight:400'>/mo</span>", unsafe_allow_html=True)
-            st.write(f"**{credits or 'Unlimited'}** {'daily credits' if credits else 'use'}")
-            st.caption(desc)
+        with col.container(border=True):
+            badge_html = (
+                f'<span class="plan-badge">{badge}</span>'
+                if badge else '<div style="height:1.55rem"></div>'
+            )
+            st.markdown(
+                f'<div class="plan-card" style="min-height:195px;">'
+                f'{badge_html}'
+                f'<h3 style="margin:0.2rem 0 0.4rem;">{name}</h3>'
+                f'<div style="font-size:2rem;font-weight:700;line-height:1.1;">{price} '
+                f'<span style="font-size:0.9rem;color:#8ea8a4;font-weight:400;">/mo</span></div>'
+                f'<div style="margin:0.65rem 0 0.4rem;"><strong>{credits or "Unlimited"}</strong> '
+                f'{"daily credits" if credits else "use"}</div>'
+                f'<div style="color:#8ea8a4;font-size:0.88rem;line-height:1.4;">{desc}</div>'
+                f'</div>',
+                unsafe_allow_html=True,
+            )
             link = st.secrets.get("payment_links", {}).get(name)
             if name == D["plan"]:
                 st.button("Current plan", key=f"plan_{name}", disabled=True, width="stretch")
             elif link:
                 st.link_button(f"Get {name}", link, width="stretch")
             elif name == "Free" or allow_demo:
-                label = "Switch to Free" if name == "Free" else f"Activate {name} (preview)"
+                label = "Switch to Free" if name == "Free" else f"Activate {name}"
                 if st.button(label, key=f"plan_{name}", type="primary" if badge else "secondary", width="stretch"):
                     D["plan"] = name
                     save()
