@@ -169,11 +169,33 @@ input:focus, textarea:focus {
   border: 1px solid var(--border) !important;
   border-radius: 10px !important;
 }
-[data-testid="stProgress"] > div > div > div > div,
-[data-testid="stProgress"] > div > div,
-[data-testid="stProgress"] [role="progressbar"] > div {
-  background: linear-gradient(90deg, #3ba89a, #7ef0df) !important;
+
+/* Nature-inspired credit tide bar */
+.credit-box {
+  background: rgba(17, 29, 27, 0.72);
+  border: 1px solid rgba(95, 208, 192, 0.16);
+  border-radius: 14px;
+  padding: 0.7rem 0.85rem;
+  margin-bottom: 0.5rem;
 }
+.credit-top {
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: 0.82rem; color: #d8ece8; margin-bottom: 0.45rem;
+}
+.credit-num { color: #7ef0df; font-weight: 600; font-size: 0.8rem; }
+.credit-track {
+  height: 8px; width: 100%; border-radius: 999px;
+  background: rgba(8, 16, 15, 0.9);
+  border: 1px solid rgba(95, 208, 192, 0.14);
+  overflow: hidden;
+}
+.credit-fill {
+  height: 100%; border-radius: 999px;
+  background: linear-gradient(90deg, #1f7a6e, #3ecf8e, #7ef0df);
+  box-shadow: 0 0 12px rgba(62, 207, 142, 0.35);
+  transition: width 0.35s ease;
+}
+.credit-sub { font-size: 0.7rem; color: #7c9793; margin-top: 0.38rem; }
 
 /* Brand mark */
 .brand {
@@ -277,6 +299,23 @@ input:focus, textarea:focus {
   font-weight: 600 !important;
 }
 .st-key-auth button p { color: #051311 !important; font-weight: 600 !important; }
+.auth-head { text-align: center; margin-bottom: 0.6rem; }
+.auth-logo {
+  width: 68px; border-radius: 20%;
+  box-shadow: 0 8px 32px rgba(95, 208, 192, 0.32);
+}
+.auth-logo-emoji { font-size: 2.8rem; }
+.auth-title {
+  margin: 0.3rem 0 0.2rem !important; font-size: 1.7rem !important;
+  font-weight: 700 !important; letter-spacing: -0.02em; text-align: center;
+  background: linear-gradient(135deg, #ffffff 30%, #84e8d9 100%);
+  -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+}
+.auth-sub { color: #8ea8a4 !important; font-size: 0.88rem !important; margin-bottom: 1.1rem !important; text-align: center; }
+.st-key-auth [data-testid="stRadio"] > div { justify-content: center; gap: 1rem; margin-bottom: 0.3rem; }
+.st-key-auth [data-baseweb="radio"] div { border-color: #5fd0c0 !important; }
+.st-key-auth [data-baseweb="radio"] input:checked + div { background-color: #5fd0c0 !important; }
+.st-key-auth label[data-testid="stWidgetLabel"] p { text-align: left !important; }
 
 /* Pricing cards (auto-height, no inner scrollbars) */
 [data-testid="stVerticalBlockBorderWrapper"]:has(.plan-card) {
@@ -465,10 +504,24 @@ with st.sidebar:
 
     st.divider()
     if limit is None:
-        st.caption(f"✨ {D['plan']}: unlimited credits")
+        st.markdown(
+            f'<div class="credit-box"><div class="credit-top">'
+            f'<span>🌊 <b>{D["plan"]}</b></span>'
+            f'<span class="credit-num">Unlimited</span></div>'
+            f'<div class="credit-sub">Flowing freely all day</div></div>',
+            unsafe_allow_html=True,
+        )
     else:
         left = max(0, limit - D["used"])
-        st.progress(left / limit, f"Daily credits: {left} of {limit}")
+        pct = int((left / limit) * 100)
+        st.markdown(
+            f'<div class="credit-box">'
+            f'<div class="credit-top"><span>🌿 Daily energy</span><span class="credit-num">{left} / {limit}</span></div>'
+            f'<div class="credit-track"><div class="credit-fill" style="width:{pct}%"></div></div>'
+            f'<div class="credit-sub">Resets at midnight UK time</div>'
+            f'</div>',
+            unsafe_allow_html=True,
+        )
     st.button("Upgrade plan", icon=":material/bolt:", on_click=go, args=("pricing",), width="stretch")
     if S.email:
         st.caption(S.email)
@@ -518,10 +571,14 @@ if S.page == "pricing":
                 st.button("Coming soon", key=f"plan_{name}", disabled=True, width="stretch")
 
 elif S.page == "auth":
-    _, mid, _ = st.columns([1, 1.3, 1])
+    _, mid, _ = st.columns([1, 1.35, 1])
     with mid, st.container(key="auth"):
+        mark = f'<img class="auth-logo" src="{src}" alt="Zuko">' if src else '<div class="auth-logo-emoji">🦦</div>'
+        st.markdown(f'<div class="auth-head">{mark}</div>', unsafe_allow_html=True)
         mode = st.radio("Mode", ["Create account", "Log in"], horizontal=True, label_visibility="collapsed")
-        st.header("Create your account" if mode == "Create account" else "Welcome back")
+        heading = "Join Zuko" if mode == "Create account" else "Welcome back"
+        sub = "Create your account to save chats & memory." if mode == "Create account" else "Sign in to pick up where you left off."
+        st.markdown(f'<h2 class="auth-title">{heading}</h2><p class="auth-sub">{sub}</p>', unsafe_allow_html=True)
         with st.form("auth_form", border=False):
             email = st.text_input("Email", placeholder="you@example.com").strip().lower()
             pw = st.text_input("Password", type="password", placeholder="••••••••")
