@@ -1,3 +1,11 @@
+import streamlit as st
+if not st.user.is_logged_in:
+    st.button("Sign up / Log in with Google", on_click=st.login, args=["auth0"])
+    st.stop()
+
+st.write(f"Welcome, {st.user.name}!")
+st.button("Log out", on_click=st.logout)
+
 import base64, hashlib, hmac, io, json, os, re, uuid
 from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
