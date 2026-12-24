@@ -550,15 +550,12 @@ def summarize_thread_title(prompt: str, reply: str, model: str) -> str:
     try:
         title_prompt = (
             "Write a clear, natural 3 to 5 word title summarizing this conversation so the user "
-            "can easily remember what it was about later. Return ONLY the title—no quotes, no punctuation, "
-            "no markdown.
-
-"
-            f"User: {prompt[:400]}
-Assistant: {reply[:400]}"
+            "can easily remember what it was about later. Return ONLY the title with no quotes, "
+            "no punctuation, and no markdown.\n\n"
+            f"User: {prompt[:400]}\nAssistant: {reply[:400]}"
         )
         res = client().models.generate_content(model=model, contents=title_prompt)
-        clean = re.sub(r'^["'#*\s]+|["'#*\s.!?]+$', "", (res.text or "").strip())
+        clean = re.sub(r'^["\'#*\s]+|["\'#*\s.!?]+$', "", (res.text or "").strip())
         if clean:
             return clean[:42]
     except Exception as e:
