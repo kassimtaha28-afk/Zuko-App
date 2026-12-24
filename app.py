@@ -100,6 +100,30 @@ header[data-testid="stHeader"], [data-testid="stBottom"] > div { background: tra
 .river i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #0f766e, #5eead4); }
 .river em { position: absolute; top: -12px; font-style: normal; font-size: 1.15rem; }
 .river-note { font-size: .7rem; color: #7f928e; }
+
+/* spacing: stop Streamlit pulling text into the item below */
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] { margin-bottom: 0; }
+[data-testid="stSidebarHeader"] { height: 2.5rem; padding-top: .4rem; padding-bottom: 0; margin-bottom: 0; }
+[data-testid="stSidebarUserContent"] { padding-top: 0; padding-bottom: 1rem; }
+[data-testid="stSidebar"] [data-testid="stVerticalBlock"] { gap: .3rem; }
+.brand { margin: 0 0 .35rem; }
+.side-label { margin: .45rem 0 .1rem .6rem; }
+.river-card { margin: .4rem 0; padding: .6rem .8rem; }
+.river { margin: .7rem 0 .4rem; }
+[data-testid="stSidebar"] .stButton button { min-height: 2rem; padding-top: .2rem; padding-bottom: .2rem; }
+[data-testid="stSidebar"] .st-key-newchat button { min-height: 2.4rem; }
+/* phones */
+@media (max-width: 640px) {
+  .block-container { padding: 3.5rem 1rem 7rem; }
+  .hero { margin: 8vh 0 1rem; gap: .6rem; }
+  .hero img { width: 40px; }
+  .st-key-starters [data-testid="stHorizontalBlock"] { flex-direction: row; flex-wrap: wrap; gap: .5rem; }
+  .st-key-starters [data-testid="stColumn"] { flex: 1 1 calc(50% - .5rem); width: auto; min-width: calc(50% - .5rem); }
+  [data-testid="stChatMessage"]:has([data-testid="chatAvatarIcon-user"]) { max-width: 90%; }
+  textarea, input { font-size: 16px !important; }
+}
+/* short laptop screens */
+@media (min-width: 641px) and (max-height: 750px) { .hero { margin-top: 12vh; } }
 </style>""".replace("WAVES", waves), unsafe_allow_html=True)
 
 # ---------- Storage ----------
@@ -317,7 +341,7 @@ with st.sidebar:
             tool()
 
     st.markdown('<div class="side-label">Recent chats</div>', unsafe_allow_html=True)
-    with st.container(height=190, border=False):
+    with st.container(height=110, border=False):
         if not D["threads"]:
             st.caption("Your chats will appear here.")
         for tid, t in reversed(list(D["threads"].items())):
