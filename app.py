@@ -47,35 +47,44 @@ if logo:
 st.set_page_config("Zuko", page_icon=icon, layout="wide")
 
 # ---------- Style ----------
+waves = ("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 160' preserveAspectRatio='none'%3E"
+         "%3Cpath fill='%232dd4bf' fill-opacity='.07' d='M0 80Q150 30 300 80T600 80T900 80T1200 80V160H0Z'/%3E"
+         "%3Cpath fill='%232dd4bf' fill-opacity='.05' d='M0 115Q150 70 300 115T600 115T900 115T1200 115V160H0Z'/%3E%3C/svg%3E")
+
 st.markdown("""<style>
-.stApp, [data-testid="stBottom"] > div { background: #212121; color: #ececec; }
-header[data-testid="stHeader"] { background: transparent; }
-.block-container { max-width: 768px; padding-bottom: 7rem; }
-[data-testid="stSidebar"] { background: #171717; }
-[data-testid="stSidebar"] [data-testid="stVerticalBlock"] { gap: .35rem; }
+@import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500&family=Inter:wght@400;500;600&display=swap');
+html, body, .stApp, p, li, input, textarea, button { font-family: 'Inter', sans-serif; }
+.stApp { background: url("WAVES") bottom / 100% 170px no-repeat fixed, #1b201f; color: #eef3f1; }
+header[data-testid="stHeader"], [data-testid="stBottom"] > div { background: transparent; }
+.block-container { max-width: 790px; padding-bottom: 7rem; }
+[data-testid="stSidebar"] { background: #121615; }
+[data-testid="stSidebar"] [data-testid="stVerticalBlock"] { gap: .15rem; }
 [data-testid="stSidebar"] .stButton button {
-  justify-content: flex-start; background: transparent; border: 0; color: #ececec; }
+  justify-content: flex-start; background: transparent; border: 0; border-radius: 10px; min-height: 2.2rem; }
+[data-testid="stSidebar"] .stButton button > div { justify-content: flex-start; }
 [data-testid="stSidebar"] .stButton button:hover,
-[data-testid="stSidebar"] .stButton button[kind="primary"] { background: #2a2a2a; }
-[data-testid="stSidebar"] .stButton button p {
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-[data-testid="stSidebar"] [data-testid="stExpander"] details { border: 0; }
-.brand { display: flex; align-items: center; gap: .6rem; font-size: 1.2rem; font-weight: 700; }
+[data-testid="stSidebar"] .stButton button[kind="primary"] { background: #232a28; color: #eef3f1; }
+[data-testid="stSidebar"] .stButton button p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.brand { display: flex; align-items: center; gap: .6rem; font: 500 1.35rem 'Fraunces', serif; margin-bottom: .8rem; }
 .brand img { width: 30px; }
-.hero { text-align: center; margin: 18vh 0 2rem; }
-.hero img { width: 64px; }
-.hero h2 { font-size: 1.75rem; font-weight: 600; }
-.st-key-starters button { min-height: 3.4rem; border-radius: 14px; background: transparent; }
-[data-testid="stChatMessage"] { background: transparent; }
-[data-testid="stChatMessage"]:has([data-testid="chatAvatarIcon-user"]) {
-  background: #303030; border-radius: 20px; padding: .7rem 1.1rem;
-  width: fit-content; max-width: 80%; margin-left: auto; }
-[data-testid="stChatMessage"] [data-testid="chatAvatarIcon-user"] { display: none; }
-[data-testid="stChatInput"] > div { background: #303030; border-radius: 26px; border: 1px solid #424242; }
+.hero { display: flex; justify-content: center; align-items: center; gap: .8rem; margin: 22vh 0 1.4rem; }
+.hero img { width: 48px; }
+.hero span { font: 500 clamp(1.5rem, 4vw, 2rem) 'Fraunces', serif; }
+[data-testid="stChatInput"] > div {
+  background: #2a302f; border: 1px solid #3b4442; border-radius: 28px; padding: .35rem .5rem; }
+[data-testid="stChatInput"] > div:focus-within { border-color: #2dd4bf; }
 [data-testid="stChatInput"] [data-baseweb="textarea"],
 [data-testid="stChatInput"] [data-baseweb="base-input"],
 [data-testid="stChatInput"] textarea { background: transparent; }
-</style>""", unsafe_allow_html=True)
+.st-key-starters button { border-radius: 999px; background: transparent; border: 1px solid #343d3b; font-size: .85rem; }
+.st-key-starters button:hover { border-color: #2dd4bf; background: #2dd4bf14; }
+[data-testid="stChatMessage"] { background: transparent; }
+[data-testid="stChatMessage"]:has([data-testid="chatAvatarIcon-user"]) {
+  background: #2a302f; border-radius: 22px; padding: .65rem 1.1rem;
+  width: fit-content; max-width: 78%; margin-left: auto; }
+[data-testid="stChatMessage"] [data-testid="chatAvatarIcon-user"] { display: none; }
+[data-testid="stDialog"] div[role="dialog"] { background: #222826; border-radius: 20px; }
+</style>""".replace("WAVES", waves), unsafe_allow_html=True)
 
 # ---------- Storage ----------
 def today():
@@ -226,6 +235,57 @@ def delete_chat():
     S.tid = None
     save()
 
+@st.dialog("Calendar builder")
+def calendar_tool():
+    title = st.text_input("Event title")
+    day = st.date_input("Date", date.today())
+    start = st.time_input("Start", time(9, 0))
+    mins = st.number_input("Minutes", 15, 1440, 60, 15)
+    if title:
+        begin = datetime.combine(day, start)
+        stamp = "%Y%m%dT%H%M%S"
+        safe = re.sub(r"([\\;,])", r"\\\1", title)
+        ics = "\r\n".join([
+            "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Zuko//EN", "BEGIN:VEVENT",
+            f"UID:{uuid.uuid4()}", f"DTSTAMP:{datetime.now(timezone.utc):{stamp}}Z",
+            f"DTSTART:{begin:{stamp}}", f"DTEND:{begin + timedelta(minutes=mins):{stamp}}",
+            f"SUMMARY:{safe}", "END:VEVENT", "END:VCALENDAR", ""])
+        st.download_button("Download .ics", ics, "event.ics", "text/calendar", width="stretch")
+
+@st.dialog("Money check")
+def money_tool():
+    money = st.file_uploader("Statement or receipt", FILE_TYPES, key=f"money{S.nonce}")
+    if st.button("Analyze", disabled=not money, width="stretch"):
+        S.pending = ("Analyze this statement or receipt: totals, spending by category, "
+                     "unusual or repeat charges. Flag anything unreadable.", [read(money)])
+        S.page, S.nonce = "chat", S.nonce + 1
+        st.rerun()
+
+@st.dialog("Email helper")
+def inbox_tool():
+    email_text = st.text_area("Paste an email", key=f"mail{S.nonce}")
+    if st.button("Summarize", disabled=not email_text, width="stretch"):
+        S.pending = ("Summarize this email, list actions and deadlines, and draft a reply.",
+                     [("email.txt", "text/plain", email_text.encode())])
+        S.page, S.nonce = "chat", S.nonce + 1
+        st.rerun()
+
+@st.dialog("Voice note")
+def voice_tool():
+    voice = st.audio_input("Record", key=f"voice{S.voice}")
+    if voice and st.button("Send voice note", icon=":material/send:", width="stretch"):
+        S.pending = ("Listen to my voice note and respond to it.", [read(voice)])
+        S.page, S.voice = "chat", S.voice + 1
+        st.rerun()
+
+@st.dialog("Memory")
+def memory_tool():
+    memory = st.text_area("What should Zuko remember?", D["memory"], max_chars=2000)
+    if st.button("Save memory", width="stretch"):
+        D["memory"] = memory
+        save()
+        st.toast("Memory saved")
+
 # ---------- Sidebar ----------
 with st.sidebar:
     mark = f'<img src="{src}" alt="">' if src else "🦦"
@@ -233,48 +293,11 @@ with st.sidebar:
     st.button("New chat", icon=":material/edit_square:", on_click=go, args=("chat",), width="stretch")
     query = st.text_input("Search chats", placeholder="Search chats...", label_visibility="collapsed").lower()
 
-    with st.expander("Calendar builder", icon=":material/event:"):
-        title = st.text_input("Event title")
-        day = st.date_input("Date", date.today())
-        start = st.time_input("Start", time(9, 0))
-        mins = st.number_input("Minutes", 15, 1440, 60, 15)
-        if title:
-            begin = datetime.combine(day, start)
-            stamp = "%Y%m%dT%H%M%S"
-            safe = re.sub(r"([\\;,])", r"\\\1", title)
-            ics = "\r\n".join([
-                "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Zuko//EN", "BEGIN:VEVENT",
-                f"UID:{uuid.uuid4()}", f"DTSTAMP:{datetime.now(timezone.utc):{stamp}}Z",
-                f"DTSTART:{begin:{stamp}}", f"DTEND:{begin + timedelta(minutes=mins):{stamp}}",
-                f"SUMMARY:{safe}", "END:VEVENT", "END:VCALENDAR", ""])
-            st.download_button("Download .ics", ics, "event.ics", "text/calendar", width="stretch")
-
-    with st.expander("Bank CSV / receipts", icon=":material/receipt_long:"):
-        money = st.file_uploader("Statement or receipt", FILE_TYPES, key=f"money{S.nonce}")
-        if st.button("Analyze", disabled=not money, width="stretch"):
-            S.pending = ("Analyze this statement or receipt: totals, spending by category, "
-                         "unusual or repeat charges. Flag anything unreadable.", [read(money)])
-            S.page, S.nonce = "chat", S.nonce + 1
-
-    with st.expander("Smart Inbox", icon=":material/mail:"):
-        email_text = st.text_area("Paste an email", key=f"mail{S.nonce}")
-        if st.button("Summarize", disabled=not email_text, width="stretch"):
-            S.pending = ("Summarize this email, list actions and deadlines, and draft a reply.",
-                         [("email.txt", "text/plain", email_text.encode())])
-            S.page, S.nonce = "chat", S.nonce + 1
-
-    with st.expander("Voice note", icon=":material/mic:"):
-        voice = st.audio_input("Record", key=f"voice{S.voice}")
-        if voice and st.button("Send voice note", icon=":material/send:", width="stretch"):
-            S.pending = ("Listen to my voice note and respond to it.", [read(voice)])
-            S.page, S.voice = "chat", S.voice + 1
-
-    with st.expander("Custom memory", icon=":material/psychology:"):
-        memory = st.text_area("What should Zuko remember?", D["memory"], max_chars=2000)
-        if st.button("Save memory", width="stretch"):
-            D["memory"] = memory
-            save()
-            st.toast("Memory saved")
+    for label, mark_, tool in [("Calendar", "event", calendar_tool), ("Money check", "receipt_long", money_tool),
+                               ("Email helper", "mail", inbox_tool), ("Voice note", "mic", voice_tool),
+                               ("Memory", "psychology", memory_tool)]:
+        if st.button(label, icon=f":material/{mark_}:", width="stretch"):
+            tool()
 
     st.caption("Recent")
     for tid, t in reversed(list(D["threads"].items())):
@@ -359,18 +382,24 @@ elif S.page == "auth":
 
 else:
     msgs = D["threads"].get(S.tid, {}).get("messages", [])
+    home, entry = st.empty(), None
     if not msgs and not S.pending:
-        mark = f'<img src="{src}" alt="Zuko">' if src else ""
-        st.markdown(f'<div class="hero">{mark}<h2>What can I help with?</h2></div>', unsafe_allow_html=True)
-        starters = {
-            "📅 Plan my week": "Help me plan my week. Ask me what's on first.",
-            "✉️ Draft an email": "Help me draft an email. Ask me who it's for first.",
-            "📰 Today's news": "Search the web and summarise today's top UK news.",
-            "💡 Explain a topic": "I'd like you to explain a topic simply. Ask me which one.",
-        }
-        with st.container(key="starters"):
-            for col, (label, text) in zip(st.columns(4), starters.items()):
-                col.button(label, width="stretch", on_click=S.__setitem__, args=("pending", (text, [])))
+        with home.container():
+            mark = f'<img src="{src}" alt="Zuko">' if src else "🦦"
+            st.markdown(f'<div class="hero">{mark}<span>Where should we dive in?</span></div>',
+                        unsafe_allow_html=True)
+            with st.container():
+                entry = st.chat_input("Ask Zuko anything", accept_file="multiple",
+                                      file_type=FILE_TYPES, key="home_input")
+            starters = {
+                "🌿 Plan my week": "Help me plan my week. Ask me what's on first.",
+                "✉️ Draft an email": "Help me draft an email. Ask me who it's for first.",
+                "🌊 Today's news": "Search the web and summarise today's top UK news.",
+                "💡 Explain a topic": "I'd like you to explain a topic simply. Ask me which one.",
+            }
+            with st.container(key="starters"):
+                for col, (label, text) in zip(st.columns(4), starters.items()):
+                    col.button(label, width="stretch", on_click=S.__setitem__, args=("pending", (text, [])))
     for m in msgs:
         bot = m["role"] == "model"
         with st.chat_message("assistant" if bot else "user", avatar=icon if bot else None):
@@ -386,9 +415,11 @@ else:
     if msgs and msgs[-1]["role"] == "model" and not S.pending:
         st.button("Regenerate", icon=":material/refresh:", on_click=regenerate, type="tertiary")
 
-    entry = st.chat_input("Message Zuko...", accept_file="multiple", file_type=FILE_TYPES)
+    if msgs or S.pending:
+        entry = st.chat_input("Ask Zuko anything", accept_file="multiple", file_type=FILE_TYPES)
     if S.pending:
         pending, S.pending = S.pending, None
         ask(*pending)
     elif entry:
+        home.empty()
         ask(entry.text or "Look at the attached file.", [read(f) for f in entry.files])
