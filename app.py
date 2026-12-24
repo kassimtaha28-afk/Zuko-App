@@ -84,6 +84,22 @@ header[data-testid="stHeader"], [data-testid="stBottom"] > div { background: tra
   width: fit-content; max-width: 78%; margin-left: auto; }
 [data-testid="stChatMessage"] [data-testid="chatAvatarIcon-user"] { display: none; }
 [data-testid="stDialog"] div[role="dialog"] { background: #222826; border-radius: 20px; }
+
+[data-testid="stSidebar"] { background: linear-gradient(180deg, #101614 60%, #10211e); border-right: 1px solid #ffffff0d; }
+[data-testid="stSidebar"] .stButton button { transition: background .15s, transform .15s; }
+[data-testid="stSidebar"] .stButton button:hover { transform: translateX(2px); }
+[data-testid="stSidebar"] [data-testid="stIconMaterial"] { color: #5eead4; }
+[data-testid="stSidebar"] .st-key-newchat button {
+  background: #2dd4bf1a; border: 1px solid #2dd4bf40; border-radius: 999px; min-height: 2.7rem; }
+[data-testid="stSidebar"] input { border-radius: 999px; }
+.side-label { font-size: .75rem; color: #7f928e; margin: .9rem 0 .15rem .6rem; }
+.river-card { background: #ffffff08; border: 1px solid #2dd4bf26; border-radius: 16px; padding: .75rem .85rem; }
+.river-top { display: flex; justify-content: space-between; font-size: .8rem; }
+.river-top b { color: #5eead4; font-weight: 600; }
+.river { position: relative; height: 10px; border-radius: 99px; background: #08100f; margin: .85rem 0 .6rem; }
+.river i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #0f766e, #5eead4); }
+.river em { position: absolute; top: -12px; font-style: normal; font-size: 1.15rem; }
+.river-note { font-size: .7rem; color: #7f928e; }
 </style>""".replace("WAVES", waves), unsafe_allow_html=True)
 
 # ---------- Storage ----------
@@ -290,30 +306,37 @@ def memory_tool():
 with st.sidebar:
     mark = f'<img src="{src}" alt="">' if src else "🦦"
     st.markdown(f'<div class="brand">{mark}Zuko</div>', unsafe_allow_html=True)
-    st.button("New chat", icon=":material/edit_square:", on_click=go, args=("chat",), width="stretch")
+    st.button("New chat", key="newchat", icon=":material/edit_square:", on_click=go, args=("chat",), width="stretch")
     query = st.text_input("Search chats", placeholder="Search chats...", label_visibility="collapsed").lower()
 
+    st.markdown('<div class="side-label">Tools</div>', unsafe_allow_html=True)
     for label, mark_, tool in [("Calendar", "event", calendar_tool), ("Money check", "receipt_long", money_tool),
                                ("Email helper", "mail", inbox_tool), ("Voice note", "mic", voice_tool),
                                ("Memory", "psychology", memory_tool)]:
         if st.button(label, icon=f":material/{mark_}:", width="stretch"):
             tool()
 
-    st.caption("Recent")
-    for tid, t in reversed(list(D["threads"].items())):
-        if query and query not in (t["title"] + " ".join(m["text"] for m in t["messages"])).lower():
-            continue
-        st.button(t["title"], key=tid, on_click=go, args=("chat", tid), width="stretch",
-                  type="primary" if tid == S.tid else "secondary")
+    st.markdown('<div class="side-label">Recent chats</div>', unsafe_allow_html=True)
+    with st.container(height=190, border=False):
+        if not D["threads"]:
+            st.caption("Your chats will appear here.")
+        for tid, t in reversed(list(D["threads"].items())):
+            if query and query not in (t["title"] + " ".join(m["text"] for m in t["messages"])).lower():
+                continue
+            st.button(t["title"], key=tid, on_click=go, args=("chat", tid), width="stretch",
+                      type="primary" if tid == S.tid else "secondary")
     if S.tid in D["threads"]:
         st.button("Delete this chat", icon=":material/delete:", on_click=delete_chat, width="stretch")
 
-    st.divider()
-    if limit is None:
-        st.caption(f"{D['plan']}: unlimited credits")
-    else:
-        left = max(0, limit - D["used"])
-        st.progress(left / limit, text=f"{left} of {limit} credits left today")
+    left = None if limit is None else max(0, limit - D["used"])
+    pct = 100 if limit is None else round(left / limit * 100)
+    count = "Unlimited" if limit is None else f"{left} of {limit} left"
+    note = "Flowing freely" if limit is None else "Refills at midnight UK time"
+    st.markdown(
+        f'<div class="river-card"><div class="river-top"><span>🌿 Daily credits</span><b>{count}</b></div>'
+        f'<div class="river"><i style="width:{pct}%"></i>'
+        f'<em style="left:calc({pct}% - {pct * 0.22:.0f}px)">🦦</em></div>'
+        f'<div class="river-note">{note}</div></div>', unsafe_allow_html=True)
     st.button("Upgrade plan", icon=":material/bolt:", on_click=go, args=("pricing",), width="stretch")
     if S.email:
         st.caption(S.email)
