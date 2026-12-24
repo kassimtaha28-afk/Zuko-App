@@ -14,10 +14,10 @@ DATA.mkdir(exist_ok=True)
 FILE_TYPES = ["png", "jpg", "jpeg", "webp", "pdf", "csv", "txt"]
 # name: (price, daily credits or None for unlimited, description)
 PLANS = {
-    "Free": ("£0", 15, "**For trying Zuko**\n- Quick questions and web search\n- Files, voice and all tools"),
-    "Zuko Go": ("£5", 100, "**For daily use**\n- Homework, emails and planning\n- All Free features"),
-    "Zuko Plus": ("£15", None, "**For regulars**\n- Chat without a daily limit\n- Follows the last 20 messages\n- Memory: 2,000 characters"),
-    "Zuko Pro": ("£49", None, "**For big projects**\n- Chat without a daily limit\n- Follows the last 60 messages\n- Memory: 8,000 characters"),
+    "Free": ("£0", 15, "Try Zuko"),
+    "Zuko Go": ("£5", 100, "For daily use"),
+    "Zuko Plus": ("£15", None, "No daily limit"),
+    "Zuko Pro": ("£49", None, "Longer memory in chats"),
 }
 
 @st.cache_data
@@ -79,7 +79,7 @@ header[data-testid="stHeader"], [data-testid="stBottom"] > div { background: tra
 .st-key-starters button { border-radius: 999px; background: transparent; border: 1px solid #343d3b; font-size: .85rem; }
 .st-key-starters button:hover { border-color: #2dd4bf; background: #2dd4bf14; }
 [data-testid="stChatMessage"] { background: transparent; }
-[data-testid="stChatMessage"]:has([data-testid="chatAvatarIcon-user"]) {
+[data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"], [data-testid="chatAvatarIcon-user"]) {
   background: #2a302f; border-radius: 22px; padding: .65rem 1.1rem;
   width: fit-content; max-width: 78%; margin-left: auto; }
 [data-testid="stChatMessage"] [data-testid="chatAvatarIcon-user"] { display: none; }
@@ -119,7 +119,7 @@ header[data-testid="stHeader"], [data-testid="stBottom"] > div { background: tra
   .hero img { width: 40px; }
   .st-key-starters [data-testid="stHorizontalBlock"] { flex-direction: row; flex-wrap: wrap; gap: .5rem; }
   .st-key-starters [data-testid="stColumn"] { flex: 1 1 calc(50% - .5rem); width: auto; min-width: calc(50% - .5rem); }
-  [data-testid="stChatMessage"]:has([data-testid="chatAvatarIcon-user"]) { max-width: 90%; }
+  [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"], [data-testid="chatAvatarIcon-user"]) { max-width: 90%; }
   textarea, input { font-size: 16px !important; }
 }
 /* short laptop screens */
@@ -137,7 +137,7 @@ header[data-testid="stHeader"], [data-testid="stBottom"] > div { background: tra
   background-color: #142a28; border-color: #2dd4bf33; }
 .stApp [data-baseweb="input"]:focus-within { border-color: #2dd4bf; }
 [data-testid="stChatInput"] [data-baseweb="base-input"], [data-testid="stChatInput"] [data-baseweb="textarea"] { background: transparent; }
-[data-testid="stChatInput"] > div, [data-testid="stChatMessage"]:has([data-testid="chatAvatarIcon-user"]) {
+[data-testid="stChatInput"] > div, [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"], [data-testid="chatAvatarIcon-user"]) {
   background: #17312e; border-color: #2dd4bf40; }
 [data-testid="stVerticalBlockBorderWrapper"]:has(h3) { background: #132624cc; border-color: #2dd4bf40; border-radius: 22px; }
 /* sign-in card */
@@ -155,6 +155,20 @@ header[data-testid="stHeader"], [data-testid="stBottom"] > div { background: tra
 .st-key-auth [data-testid="stFormSubmitButton"] button { border-radius: 99px; min-height: 2.8rem; border: 0;
   background: linear-gradient(90deg, #14b8a6, #7ef0de); color: #04201c; font-weight: 600; }
 .st-key-auth [data-testid="stCaptionContainer"] { text-align: center; }
+[data-testid="stChatMessageAvatarUser"] { display: none; }
+.st-key-auth .stButton button p::before { content: ""; display: inline-block; width: 18px; height: 18px;
+  margin-right: .6rem; vertical-align: -3px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath fill='%23EA4335' d='M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z'/%3E%3Cpath fill='%234285F4' d='M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z'/%3E%3Cpath fill='%23FBBC05' d='M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z'/%3E%3Cpath fill='%2334A853' d='M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z'/%3E%3C/svg%3E") center / contain no-repeat; }
+/* plans */
+.st-key-pricing { text-align: center; }
+.plan b { display: block; font-size: 1rem; }
+.plan strong { display: block; font: 500 2rem 'Fraunces', serif; margin: .3rem 0; }
+.plan strong small { font: 400 .8rem 'Inter', sans-serif; color: #8fb3ad; }
+.plan span { display: block; font-size: .85rem; color: #5eead4; }
+.plan p { font-size: .8rem; color: #8fb3ad; min-height: 2.6rem; margin: .2rem 0 .4rem; }
+@media (max-width: 640px) {
+  .st-key-pricing [data-testid="stHorizontalBlock"] { flex-direction: row; flex-wrap: wrap; gap: .6rem; }
+  .st-key-pricing [data-testid="stColumn"] { flex: 1 1 calc(50% - .6rem); width: auto; min-width: calc(50% - .6rem); }
+}
 </style>""".replace("WAVES", waves), unsafe_allow_html=True)
 
 # ---------- Storage ----------
@@ -264,19 +278,28 @@ def ask(prompt, files, old=None):
 
     def stream():
         nonlocal widget
-        config = types.GenerateContentConfig(
-            system_instruction=system, tools=[types.Tool(google_search=types.GoogleSearch())])
-        for chunk in client().models.generate_content_stream(model=model, contents=history, config=config):
-            meta = chunk.candidates[0].grounding_metadata if chunk.candidates else None
-            if meta:
-                for c in meta.grounding_chunks or []:
-                    if c.web:
-                        sources[c.web.uri] = c.web.title or "Source"
-                if meta.search_entry_point:
-                    widget = meta.search_entry_point.rendered_content or widget
-            if chunk.text:
-                chunks.append(chunk.text)
-                yield chunk.text
+        search = [types.Tool(google_search=types.GoogleSearch())]
+        for tools in (search, None):
+            note = "" if tools else (" Live web search is unavailable right now. If asked for news or "
+                                     "current facts, say you can't check them.")
+            config = types.GenerateContentConfig(system_instruction=system + note, tools=tools)
+            try:
+                for chunk in client().models.generate_content_stream(
+                        model=model, contents=history, config=config):
+                    meta = chunk.candidates[0].grounding_metadata if chunk.candidates else None
+                    if meta:
+                        for c in meta.grounding_chunks or []:
+                            if c.web:
+                                sources[c.web.uri] = c.web.title or "Source"
+                        if meta.search_entry_point:
+                            widget = meta.search_entry_point.rendered_content or widget
+                    if chunk.text:
+                        chunks.append(chunk.text)
+                        yield chunk.text
+                return
+            except Exception as e:
+                if chunks or not tools or getattr(e, "code", None) != 429:
+                    raise
 
     try:
         with st.chat_message("assistant", avatar=icon):
@@ -289,7 +312,11 @@ def ask(prompt, files, old=None):
             msgs.extend(old)
         else:
             S.files.pop((S.tid, len(msgs)), None)
-        st.error(f"Couldn't get a reply, so no credit was used. {e}")
+        if getattr(e, "code", None) == 429:
+            st.warning("Zuko is very busy right now, so no credit was used. Please try again in a few minutes.")
+        else:
+            print(e)
+            st.error("Couldn't get a reply, so no credit was used. Please try again.")
         return
     msgs.append({"role": "model", "text": "".join(chunks), "sources": sources, "widget": widget})
     D["used"] += 1
@@ -406,27 +433,27 @@ with st.sidebar:
 
 # ---------- Pages ----------
 if S.page == "pricing":
-    st.title("Upgrade your plan")
-    st.caption(f"Current plan: **{D['plan']}**")
     allow_demo = bool(st.secrets.get("allow_demo_plans", False))
-    for col, (name, (price, credits, desc)) in zip(st.columns(4), PLANS.items()):
-        with col.container(border=True):
-            st.subheader(name)
-            st.markdown(f"### {price} /mo")
-            st.markdown(f"**{credits} daily credits**" if credits else "**Unlimited use**")
-            st.markdown(desc)
-            link = st.secrets.get("payment_links", {}).get(name)
-            if name == D["plan"]:
-                st.button("Current plan", key=f"plan_{name}", disabled=True, width="stretch")
-            elif link:
-                st.link_button(f"Get {name}", link, width="stretch")
-            elif name == "Free" or allow_demo:
-                if st.button(f"Switch to {name}", key=f"plan_{name}", width="stretch"):
-                    D["plan"] = name
-                    save()
-                    st.rerun()
-            else:
-                st.button("Coming soon", key=f"plan_{name}", disabled=True, width="stretch")
+    with st.container(key="pricing"):
+        st.markdown('<div class="hero" style="margin:0 0 1rem"><span>Choose your plan 🌊</span></div>',
+                    unsafe_allow_html=True)
+        for col, (name, (price, credits, desc)) in zip(st.columns(4), PLANS.items()):
+            with col.container(border=True):
+                amount = f"{credits} a day" if credits else "Unlimited"
+                st.markdown(f'<div class="plan"><b>{name}</b><strong>{price}<small> /mo</small></strong>'
+                            f'<span>{amount}</span><p>{desc}</p></div>', unsafe_allow_html=True)
+                link = st.secrets.get("payment_links", {}).get(name)
+                if name == D["plan"]:
+                    st.button("Current", key=f"plan_{name}", disabled=True, width="stretch")
+                elif link:
+                    st.link_button("Choose", link, width="stretch")
+                elif name == "Free" or allow_demo:
+                    if st.button("Choose", key=f"plan_{name}", width="stretch"):
+                        D["plan"] = name
+                        save()
+                        st.rerun()
+                else:
+                    st.button("Soon", key=f"plan_{name}", disabled=True, width="stretch")
 
 elif S.page == "auth":
     with st.container(key="auth"):
