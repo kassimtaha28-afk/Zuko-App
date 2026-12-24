@@ -14,10 +14,10 @@ DATA.mkdir(exist_ok=True)
 FILE_TYPES = ["png", "jpg", "jpeg", "webp", "pdf", "csv", "txt"]
 # name: (price, daily credits or None for unlimited, description)
 PLANS = {
-    "Free": ("£0", 15, "Chat, web search, file reading, voice and plugins"),
-    "Zuko Go": ("£5", 100, "Everything in Free, with more room every day"),
-    "Zuko Plus": ("£15", None, "Unlimited daily credits for everyday power users"),
-    "Zuko Pro": ("£49", None, "Unlimited, built for heavy professional use"),
+    "Free": ("£0", 15, "**For trying Zuko**\n- Quick questions and web search\n- Files, voice and all tools"),
+    "Zuko Go": ("£5", 100, "**For daily use**\n- Homework, emails and planning\n- All Free features"),
+    "Zuko Plus": ("£15", None, "**For regulars**\n- Chat without a daily limit\n- Follows the last 20 messages\n- Memory: 2,000 characters"),
+    "Zuko Pro": ("£49", None, "**For big projects**\n- Chat without a daily limit\n- Follows the last 60 messages\n- Memory: 8,000 characters"),
 }
 
 @st.cache_data
@@ -124,6 +124,37 @@ header[data-testid="stHeader"], [data-testid="stBottom"] > div { background: tra
 }
 /* short laptop screens */
 @media (min-width: 641px) and (max-height: 750px) { .hero { margin-top: 12vh; } }
+
+.stApp {
+  background: url("WAVES") 0 100% / 1200px 190px repeat-x fixed,
+    url("WAVES") 400px 100% / 900px 130px repeat-x fixed,
+    radial-gradient(ellipse at 50% 0, #14b8a62e, transparent 60%), #12201f;
+  animation: tide 28s linear infinite; }
+@keyframes tide { to { background-position: 1200px 100%, -500px 100%, 0 0; } }
+@media (prefers-reduced-motion: reduce) { .stApp { animation: none; } }
+[data-testid="stSidebar"] { background: url("WAVES") bottom / 600px 110px repeat-x, linear-gradient(180deg, #0c1716, #0f2724); }
+.stApp [data-baseweb="input"], .stApp [data-baseweb="base-input"], .stApp [data-baseweb="textarea"] {
+  background-color: #142a28; border-color: #2dd4bf33; }
+.stApp [data-baseweb="input"]:focus-within { border-color: #2dd4bf; }
+[data-testid="stChatInput"] [data-baseweb="base-input"], [data-testid="stChatInput"] [data-baseweb="textarea"] { background: transparent; }
+[data-testid="stChatInput"] > div, [data-testid="stChatMessage"]:has([data-testid="chatAvatarIcon-user"]) {
+  background: #17312e; border-color: #2dd4bf40; }
+[data-testid="stVerticalBlockBorderWrapper"]:has(h3) { background: #132624cc; border-color: #2dd4bf40; border-radius: 22px; }
+/* sign-in card */
+.st-key-auth { max-width: 440px; margin: 2vh auto; padding: 1.8rem; border-radius: 28px;
+  background: #102321e6; border: 1px solid #2dd4bf40; box-shadow: 0 24px 60px #0006, 0 0 60px #2dd4bf14; }
+.auth-head { text-align: center; }
+.auth-head img { width: 68px; }
+.auth-head div { font: 500 1.9rem 'Fraunces', serif; margin-top: .5rem; }
+.auth-head small { color: #8fb3ad; }
+.st-key-auth [data-testid="stRadio"], .st-key-auth [role="radiogroup"] { justify-content: center; width: 100%; }
+.st-key-auth [role="radiogroup"] label { padding: .35rem 1.1rem; border-radius: 99px; border: 1px solid #2dd4bf40; }
+.st-key-auth [role="radiogroup"] label:has(input:checked) { background: #2dd4bf2e; border-color: #2dd4bf; }
+.st-key-auth [data-baseweb="radio"] > div:first-child { display: none; }
+.st-key-auth .stButton button { border-radius: 99px; min-height: 2.8rem; background: #fff; color: #10201e; border: 0; }
+.st-key-auth [data-testid="stFormSubmitButton"] button { border-radius: 99px; min-height: 2.8rem; border: 0;
+  background: linear-gradient(90deg, #14b8a6, #7ef0de); color: #04201c; font-weight: 600; }
+.st-key-auth [data-testid="stCaptionContainer"] { text-align: center; }
 </style>""".replace("WAVES", waves), unsafe_allow_html=True)
 
 # ---------- Storage ----------
@@ -173,6 +204,7 @@ if secret_plan in PLANS:
     D["plan"] = secret_plan
 D.setdefault("plan", "Free")
 limit = PLANS[D["plan"]][1]
+window, memory_cap = (60, 8000) if D["plan"] == "Zuko Pro" else (20, 2000)
 
 def go(page, tid=None):
     S.page, S.tid = page, tid
@@ -219,7 +251,7 @@ def ask(prompt, files, old=None):
         st.markdown(prompt)
 
     history = []
-    for i, m in enumerate(msgs[-20:], start=max(0, len(msgs) - 20)):
+    for i, m in enumerate(msgs[-window:], start=max(0, len(msgs) - window)):
         parts = [part(*f) for f in S.files.get((S.tid, i), [])]
         parts.append(types.Part.from_text(text=m["text"]))
         history.append(types.Content(role=m["role"], parts=parts))
@@ -320,7 +352,7 @@ def voice_tool():
 
 @st.dialog("Memory")
 def memory_tool():
-    memory = st.text_area("What should Zuko remember?", D["memory"], max_chars=2000)
+    memory = st.text_area("What should Zuko remember?", D["memory"][:memory_cap], max_chars=memory_cap)
     if st.button("Save memory", width="stretch"):
         D["memory"] = memory
         save()
@@ -382,7 +414,7 @@ if S.page == "pricing":
             st.subheader(name)
             st.markdown(f"### {price} /mo")
             st.markdown(f"**{credits} daily credits**" if credits else "**Unlimited use**")
-            st.caption(desc)
+            st.markdown(desc)
             link = st.secrets.get("payment_links", {}).get(name)
             if name == D["plan"]:
                 st.button("Current plan", key=f"plan_{name}", disabled=True, width="stretch")
@@ -397,14 +429,19 @@ if S.page == "pricing":
                 st.button("Coming soon", key=f"plan_{name}", disabled=True, width="stretch")
 
 elif S.page == "auth":
-    mode = st.radio("Mode", ["Create account", "Log in"], horizontal=True, label_visibility="collapsed")
-    st.header("Join Zuko" if mode == "Create account" else "Welcome back")
-    st.button("Continue with Google", on_click=st.login, args=["auth0"], width="stretch")
-    st.caption("Or continue with email")
-    with st.form("auth_form", border=False):
-        email = st.text_input("Email", placeholder="you@example.com").strip().lower()
-        pw = st.text_input("Password", type="password")
-        submitted = st.form_submit_button("Continue", width="stretch")
+    with st.container(key="auth"):
+        head = st.empty()
+        mode = st.radio("Mode", ["Create account", "Log in"], horizontal=True, label_visibility="collapsed")
+        heading = "Join Zuko" if mode == "Create account" else "Welcome back"
+        mark = f'<img src="{src}" alt="Zuko">' if src else "🦦"
+        head.markdown(f'<div class="auth-head">{mark}<div>{heading}</div>'
+                      '<small>Dive in and keep your chats in one place 🌊</small></div>', unsafe_allow_html=True)
+        st.button("Continue with Google", on_click=st.login, args=["auth0"], width="stretch")
+        st.caption("Or continue with email")
+        with st.form("auth_form", border=False):
+            email = st.text_input("Email", placeholder="you@example.com").strip().lower()
+            pw = st.text_input("Password", type="password")
+            submitted = st.form_submit_button("Continue", width="stretch")
     if submitted:
         path = user_path(email)
         user = json.loads(path.read_text()) if path.exists() else None
