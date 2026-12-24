@@ -35,19 +35,31 @@ PLANS = {
 
 @st.cache_data
 def load_logo():
-    """Trim any white border from the logo and round its corners."""
+    """Aggressively trim any white/near-white border and apply clean squircle transparency."""
     if not os.path.exists(LOGO):
         return None
     img = Image.open(LOGO).convert("RGBA")
     flat = Image.new("RGBA", img.size, "white")
     flat.alpha_composite(img)
+    rgb = flat.convert("RGB")
     white = Image.new("RGB", img.size, "white")
-    diff = ImageChops.difference(flat.convert("RGB"), white).convert("L")
-    bbox = diff.point(lambda v: 255 if v > 24 else 0).getbbox()
+    diff = ImageChops.difference(rgb, white).convert("L")
+    bbox = diff.point(lambda v: 255 if v > 55 else 0).getbbox()
     if bbox:
-        img = img.crop(bbox)
+        x0, y0, x1, y1 = bbox
+        pad = min(2, (x1 - x0) // 20, (y1 - y0) // 20)
+        img = img.crop((x0 + pad, y0 + pad, x1 - pad, y1 - pad))
+    side = min(img.width, img.height)
+    left = (img.width - side) // 2
+    top = (img.height - side) // 2
+    img = img.crop((left, top, left + side, top + side))
+
     mask = Image.new("L", img.size, 0)
-    ImageDraw.Draw(mask).rounded_rectangle((0, 0, img.width - 1, img.height - 1), img.width // 5, fill=255)
+    ImageDraw.Draw(mask).rounded_rectangle(
+        (1, 1, img.width - 2, img.height - 2),
+        radius=int(img.width * 0.26),
+        fill=255,
+    )
     img.putalpha(ImageChops.multiply(img.getchannel("A"), mask))
     img.thumbnail((256, 256))
     return img
@@ -69,97 +81,258 @@ waves = ("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='
 st.markdown("""<style>
 @import url('https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500&family=Inter:wght@400;500;600&display=swap');
 html, body, .stApp, p, li, input, textarea, button { font-family: 'Inter', sans-serif; }
-.stApp { background: url("WAVES") bottom / 100% 170px no-repeat fixed, #1b201f; color: #eef3f1; }
-header[data-testid="stHeader"], [data-testid="stBottom"] > div { background: transparent; }
-.block-container { max-width: 790px; padding-bottom: 7rem; }
-[data-testid="stSidebar"] { background: #121615; }
-[data-testid="stSidebar"] [data-testid="stVerticalBlock"] { gap: .15rem; }
-[data-testid="stSidebar"] .stButton button {
-  justify-content: flex-start; background: transparent; border: 0; border-radius: 10px; min-height: 2.2rem; }
-[data-testid="stSidebar"] .stButton button > div { justify-content: flex-start; }
-[data-testid="stSidebar"] .stButton button:hover,
-[data-testid="stSidebar"] .stButton button[kind="primary"] { background: #232a28; color: #eef3f1; }
-[data-testid="stSidebar"] .stButton button p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.brand { display: flex; align-items: center; gap: .6rem; font: 500 1.35rem 'Fraunces', serif; margin-bottom: .8rem; }
-.brand img { width: 30px; }
-.hero { display: flex; justify-content: center; align-items: center; gap: .8rem; margin: 22vh 0 1.4rem; }
-.hero img { width: 48px; }
-.hero span { font: 500 clamp(1.5rem, 4vw, 2rem) 'Fraunces', serif; }
-[data-testid="stChatInput"] > div {
-  background: #2a302f; border: 1px solid #3b4442; border-radius: 28px; padding: .35rem .5rem; }
-[data-testid="stChatInput"] > div:focus-within { border-color: #2dd4bf; }
-[data-testid="stChatInput"] [data-baseweb="textarea"],
-[data-testid="stChatInput"] [data-baseweb="base-input"],
-[data-testid="stChatInput"] textarea { background: transparent; }
-.st-key-starters button { border-radius: 999px; background: transparent; border: 1px solid #343d3b; font-size: .85rem; }
-.st-key-starters button:hover { border-color: #2dd4bf; background: #2dd4bf14; }
-[data-testid="stChatMessage"] { background: transparent; }
-[data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"], [data-testid="chatAvatarIcon-user"]) {
-  background: #2a302f; border-radius: 22px; padding: .65rem 1.1rem;
-  width: fit-content; max-width: 78%; margin-left: auto; }
-[data-testid="stChatMessage"] [data-testid="chatAvatarIcon-user"] { display: none; }
-[data-testid="stDialog"] div[role="dialog"] { background: #222826; border-radius: 20px; }
 
-[data-testid="stSidebar"] { background: linear-gradient(180deg, #101614 60%, #10211e); border-right: 1px solid #ffffff0d; }
-[data-testid="stSidebar"] .stButton button { transition: background .15s, transform .15s; }
-[data-testid="stSidebar"] .stButton button:hover { transform: translateX(2px); }
+/* Unified, seamless tide across both sidebar and main chat area */
+.stApp {
+  background: url("WAVES") 0 100% / 1200px 175px repeat-x fixed,
+    url("WAVES") 400px 100% / 900px 120px repeat-x fixed,
+    radial-gradient(ellipse at 50% 0, #14b8a62e, transparent 60%), #12201f;
+  color: #eef3f1;
+  animation: tide 28s linear infinite;
+}
+[data-testid="stSidebar"] {
+  background: url("WAVES") 0 100% / 1200px 175px repeat-x fixed,
+    url("WAVES") 400px 100% / 900px 120px repeat-x fixed,
+    linear-gradient(180deg, #0b1615ee 0%, #0e2421e6 100%);
+  border-right: 1px solid #2dd4bf1f;
+  animation: tide 28s linear infinite;
+}
+@keyframes tide { to { background-position: 1200px 100%, -500px 100%, 0 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .stApp, [data-testid="stSidebar"] { animation: none; }
+}
+
+header[data-testid="stHeader"], [data-testid="stBottom"] > div { background: transparent; }
+.block-container { max-width: 800px; padding-bottom: 7rem; }
+
+/* ---- Sidebar Layout & Polish ---- */
+[data-testid="stSidebarHeader"] {
+  height: auto;
+  padding: .65rem .85rem .15rem;
+  margin-bottom: 0;
+}
+[data-testid="stSidebarUserContent"] {
+  padding: .2rem .85rem 1.2rem;
+}
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] { margin-bottom: 0; }
+[data-testid="stSidebar"] [data-testid="stVerticalBlock"] { gap: .28rem; }
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  font: 500 1.4rem 'Fraunces', serif;
+  color: #eef3f1;
+  padding: .15rem .25rem .45rem;
+}
+.brand img {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  box-shadow: 0 4px 12px #0000004d, 0 0 0 1px #2dd4bf33;
+}
+
+.side-label {
+  font-size: .72rem;
+  font-weight: 600;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  color: #7ca39c;
+  margin: .65rem 0 .15rem .45rem;
+}
+
+[data-testid="stSidebar"] .stButton button {
+  justify-content: flex-start;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  min-height: 2.15rem;
+  padding: .25rem .6rem;
+  color: #dce8e5;
+  transition: background .15s, border-color .15s, transform .15s;
+}
+[data-testid="stSidebar"] .stButton button > div { justify-content: flex-start; }
+[data-testid="stSidebar"] .stButton button:hover {
+  background: #17312e;
+  border-color: #2dd4bf26;
+  color: #ffffff;
+  transform: translateX(2px);
+}
+[data-testid="stSidebar"] .stButton button[kind="primary"] {
+  background: #1b3b37;
+  border-color: #2dd4bf4d;
+  color: #ffffff;
+  font-weight: 500;
+}
+[data-testid="stSidebar"] .stButton button p {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: .86rem;
+}
 [data-testid="stSidebar"] [data-testid="stIconMaterial"] { color: #5eead4; }
+
+/* New chat CTA */
 [data-testid="stSidebar"] .st-key-newchat button {
-  background: #2dd4bf1a; border: 1px solid #2dd4bf40; border-radius: 999px; min-height: 2.7rem; }
-[data-testid="stSidebar"] input { border-radius: 999px; }
-.side-label { font-size: .75rem; color: #7f928e; margin: .9rem 0 .15rem .6rem; }
-.river-card { background: #ffffff08; border: 1px solid #2dd4bf26; border-radius: 16px; padding: .75rem .85rem; }
+  background: linear-gradient(135deg, #2dd4bf24, #14b8a614);
+  border: 1px solid #2dd4bf4d;
+  border-radius: 999px;
+  min-height: 2.5rem;
+  font-weight: 500;
+  margin-bottom: .15rem;
+}
+[data-testid="stSidebar"] .st-key-newchat button:hover {
+  background: #2dd4bf33;
+  border-color: #5eead4;
+}
+
+/* Search input in sidebar */
+[data-testid="stSidebar"] [data-baseweb="input"] {
+  border-radius: 999px;
+  background-color: #112422;
+  border-color: #2dd4bf2b;
+}
+
+/* Recent chat row + mini trash button alignment */
+[data-testid="stSidebar"] [data-testid="stHorizontalBlock"] {
+  align-items: center;
+  gap: .2rem;
+}
+[data-testid="stSidebar"] [data-testid="stHorizontalBlock"] [data-testid="stColumn"]:last-child button {
+  justify-content: center;
+  padding: .2rem;
+  min-height: 2.05rem;
+  border-radius: 9px;
+  opacity: .65;
+}
+[data-testid="stSidebar"] [data-testid="stHorizontalBlock"] [data-testid="stColumn"]:last-child button:hover {
+  opacity: 1;
+  background: #ef444424;
+  border-color: #ef44444d;
+  transform: none;
+}
+[data-testid="stSidebar"] [data-testid="stHorizontalBlock"] [data-testid="stColumn"]:last-child [data-testid="stIconMaterial"] {
+  color: #94b3ad;
+  font-size: 1rem;
+}
+[data-testid="stSidebar"] [data-testid="stHorizontalBlock"] [data-testid="stColumn"]:last-child button:hover [data-testid="stIconMaterial"] {
+  color: #fca5a5;
+}
+
+/* River credit card */
+.river-card {
+  background: linear-gradient(180deg, #132926cc, #0f211fcc);
+  border: 1px solid #2dd4bf33;
+  border-radius: 16px;
+  padding: .65rem .85rem;
+  margin: .5rem 0 .35rem;
+  box-shadow: inset 0 1px 0 #ffffff0a;
+}
 .river-top { display: flex; justify-content: space-between; font-size: .8rem; }
 .river-top b { color: #5eead4; font-weight: 600; }
-.river { position: relative; height: 10px; border-radius: 99px; background: #08100f; margin: .85rem 0 .6rem; }
+.river { position: relative; height: 9px; border-radius: 99px; background: #071110; margin: .72rem 0 .45rem; }
 .river i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #0f766e, #5eead4); }
-.river em { position: absolute; top: -12px; font-style: normal; font-size: 1.15rem; }
-.river-note { font-size: .7rem; color: #7f928e; }
+.river em { position: absolute; top: -12px; font-style: normal; font-size: 1.1rem; }
+.river-note { font-size: .7rem; color: #87aba4; }
 
-/* spacing: stop Streamlit pulling text into the item below */
-[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] { margin-bottom: 0; }
-[data-testid="stSidebarHeader"] { height: 2.5rem; padding-top: .4rem; padding-bottom: 0; margin-bottom: 0; }
-[data-testid="stSidebarUserContent"] { padding-top: 0; padding-bottom: 1rem; }
-[data-testid="stSidebar"] [data-testid="stVerticalBlock"] { gap: .3rem; }
-.brand { margin: 0 0 .35rem; }
-.side-label { margin: .45rem 0 .1rem .6rem; }
-.river-card { margin: .4rem 0; padding: .6rem .8rem; }
-.river { margin: .7rem 0 .4rem; }
-[data-testid="stSidebar"] .stButton button { min-height: 2rem; padding-top: .2rem; padding-bottom: .2rem; }
-[data-testid="stSidebar"] .st-key-newchat button { min-height: 2.4rem; }
-/* phones */
-@media (max-width: 640px) {
-  .block-container { padding: 3.5rem 1rem 7rem; }
-  .hero { margin: 8vh 0 1rem; gap: .6rem; }
-  .hero img { width: 40px; }
-  .st-key-starters [data-testid="stHorizontalBlock"] { flex-direction: row; flex-wrap: wrap; gap: .5rem; }
-  .st-key-starters [data-testid="stColumn"] { flex: 1 1 calc(50% - .5rem); width: auto; min-width: calc(50% - .5rem); }
-  [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"], [data-testid="chatAvatarIcon-user"]) { max-width: 90%; }
-  textarea, input { font-size: 16px !important; }
+/* ---- Main Hero & Chat ---- */
+.hero { display: flex; justify-content: center; align-items: center; gap: .9rem; margin: 20vh 0 1.5rem; }
+.hero img {
+  width: 54px;
+  height: 54px;
+  border-radius: 14px;
+  box-shadow: 0 10px 28px #00000055, 0 0 0 1px #2dd4bf3d;
 }
-/* short laptop screens */
-@media (min-width: 641px) and (max-height: 750px) { .hero { margin-top: 12vh; } }
+.hero span { font: 500 clamp(1.55rem, 4vw, 2.05rem) 'Fraunces', serif; }
 
-.stApp {
-  background: url("WAVES") 0 100% / 1200px 190px repeat-x fixed,
-    url("WAVES") 400px 100% / 900px 130px repeat-x fixed,
-    radial-gradient(ellipse at 50% 0, #14b8a62e, transparent 60%), #12201f;
-  animation: tide 28s linear infinite; }
-@keyframes tide { to { background-position: 1200px 100%, -500px 100%, 0 0; } }
-@media (prefers-reduced-motion: reduce) { .stApp { animation: none; } }
-[data-testid="stSidebar"] { background: url("WAVES") bottom / 600px 110px repeat-x, linear-gradient(180deg, #0c1716, #0f2724); }
 .stApp [data-baseweb="input"], .stApp [data-baseweb="base-input"], .stApp [data-baseweb="textarea"] {
   background-color: #142a28; border-color: #2dd4bf33; }
 .stApp [data-baseweb="input"]:focus-within { border-color: #2dd4bf; }
 [data-testid="stChatInput"] [data-baseweb="base-input"], [data-testid="stChatInput"] [data-baseweb="textarea"] { background: transparent; }
-[data-testid="stChatInput"] > div, [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"], [data-testid="chatAvatarIcon-user"]) {
-  background: #17312e; border-color: #2dd4bf40; }
+[data-testid="stChatInput"] > div {
+  background: #17312e; border: 1px solid #2dd4bf45; border-radius: 28px; padding: .35rem .5rem; }
+[data-testid="stChatInput"] > div:focus-within { border-color: #5eead4; box-shadow: 0 0 0 2px #2dd4bf1f; }
+
+.st-key-starters button {
+  border-radius: 999px; background: #13272599; border: 1px solid #2dd4bf33; font-size: .85rem; }
+.st-key-starters button:hover { border-color: #5eead4; background: #2dd4bf1f; }
+
+[data-testid="stChatMessage"] { background: transparent; }
+[data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"], [data-testid="chatAvatarIcon-user"]) {
+  background: #17312e; border: 1px solid #2dd4bf33; border-radius: 22px; padding: .65rem 1.1rem;
+  width: fit-content; max-width: 78%; margin-left: auto; }
+[data-testid="stChatMessage"] [data-testid="chatAvatarIcon-user"],
+[data-testid="stChatMessageAvatarUser"] { display: none; }
+
+/* ---- Nature-Teal Dialogs (Privacy & Terms, Tools, Delete Account) ---- */
+[data-testid="stDialog"] div[role="dialog"] {
+  background:
+    radial-gradient(ellipse at 50% 0%, #2dd4bf24, transparent 65%),
+    linear-gradient(180deg, #102422 0%, #0b1918 100%);
+  border: 1px solid #2dd4bf4d;
+  border-radius: 24px;
+  box-shadow: 0 24px 64px #00000099, 0 0 40px #14b8a61a;
+  color: #eaf3f1;
+}
+[data-testid="stDialog"] div[role="dialog"] h2 {
+  font-family: 'Fraunces', serif;
+  color: #eef7f5;
+}
+.nature-banner {
+  background: linear-gradient(135deg, #163632, #102926);
+  border: 1px solid #2dd4bf40;
+  border-radius: 16px;
+  padding: .9rem 1.05rem;
+  margin-bottom: .85rem;
+}
+.nature-banner h4 {
+  font: 500 1.05rem 'Fraunces', serif;
+  color: #7ef0de;
+  margin: 0 0 .25rem;
+}
+.nature-banner p {
+  font-size: .84rem;
+  color: #b7d4cf;
+  margin: 0;
+  line-height: 1.45;
+}
+.nature-card {
+  background: #132c29b3;
+  border: 1px solid #2dd4bf2e;
+  border-radius: 15px;
+  padding: .8rem .95rem;
+  margin-bottom: .65rem;
+}
+.nature-card b {
+  display: block;
+  color: #5eead4;
+  font-size: .88rem;
+  margin-bottom: .25rem;
+}
+.nature-card p, .nature-card li {
+  font-size: .83rem;
+  color: #d2e6e2;
+  line-height: 1.5;
+  margin: 0;
+}
+.nature-card ul {
+  margin: .2rem 0 0 1.1rem;
+  padding: 0;
+}
+.nature-foot {
+  font-size: .76rem;
+  color: #84aba4;
+  text-align: center;
+  margin-top: .5rem;
+}
+
 [data-testid="stVerticalBlockBorderWrapper"]:has(h3) { background: #132624cc; border-color: #2dd4bf40; border-radius: 22px; }
+
 /* sign-in card */
 .st-key-auth { max-width: 440px; margin: 2vh auto; padding: 1.8rem; border-radius: 28px;
   background: #102321e6; border: 1px solid #2dd4bf40; box-shadow: 0 24px 60px #0006, 0 0 60px #2dd4bf14; }
 .auth-head { text-align: center; }
-.auth-head img { width: 68px; }
+.auth-head img { width: 68px; height: 68px; border-radius: 18px; box-shadow: 0 8px 24px #0005; }
 .auth-head div { font: 500 1.9rem 'Fraunces', serif; margin-top: .5rem; }
 .auth-head small { color: #8fb3ad; }
 .st-key-auth [data-testid="stRadio"], .st-key-auth [role="radiogroup"] { justify-content: center; width: 100%; }
@@ -170,9 +343,9 @@ header[data-testid="stHeader"], [data-testid="stBottom"] > div { background: tra
 .st-key-auth [data-testid="stFormSubmitButton"] button { border-radius: 99px; min-height: 2.8rem; border: 0;
   background: linear-gradient(90deg, #14b8a6, #7ef0de); color: #04201c; font-weight: 600; }
 .st-key-auth [data-testid="stCaptionContainer"] { text-align: center; }
-[data-testid="stChatMessageAvatarUser"] { display: none; }
 .st-key-auth .stButton button p::before { content: ""; display: inline-block; width: 18px; height: 18px;
   margin-right: .6rem; vertical-align: -3px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath fill='%23EA4335' d='M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z'/%3E%3Cpath fill='%234285F4' d='M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z'/%3E%3Cpath fill='%23FBBC05' d='M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z'/%3E%3Cpath fill='%2334A853' d='M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z'/%3E%3C/svg%3E") center / contain no-repeat; }
+
 /* plans */
 .st-key-pricing { text-align: center; }
 .plan b { display: block; font-size: 1rem; }
@@ -180,10 +353,21 @@ header[data-testid="stHeader"], [data-testid="stBottom"] > div { background: tra
 .plan strong small { font: 400 .8rem 'Inter', sans-serif; color: #8fb3ad; }
 .plan span { display: block; font-size: .85rem; color: #5eead4; }
 .plan p { font-size: .8rem; color: #8fb3ad; min-height: 2.6rem; margin: .2rem 0 .4rem; }
+
+/* phones */
 @media (max-width: 640px) {
+  .block-container { padding: 3.5rem 1rem 7rem; }
+  .hero { margin: 8vh 0 1rem; gap: .6rem; }
+  .hero img { width: 42px; height: 42px; }
+  .st-key-starters [data-testid="stHorizontalBlock"] { flex-direction: row; flex-wrap: wrap; gap: .5rem; }
+  .st-key-starters [data-testid="stColumn"] { flex: 1 1 calc(50% - .5rem); width: auto; min-width: calc(50% - .5rem); }
+  [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"], [data-testid="chatAvatarIcon-user"]) { max-width: 90%; }
+  textarea, input { font-size: 16px !important; }
   .st-key-pricing [data-testid="stHorizontalBlock"] { flex-direction: row; flex-wrap: wrap; gap: .6rem; }
   .st-key-pricing [data-testid="stColumn"] { flex: 1 1 calc(50% - .6rem); width: auto; min-width: calc(50% - .6rem); }
 }
+/* short laptop screens */
+@media (min-width: 641px) and (max-height: 750px) { .hero { margin-top: 12vh; } }
 </style>""".replace("WAVES", waves), unsafe_allow_html=True)
 
 # ---------- Storage (Supabase with local JSON fallback) ----------
@@ -331,6 +515,12 @@ window, memory_cap = (60, 8000) if D["plan"] == "Zuko Pro" else (20, 2000)
 def go(page, tid=None):
     S.page, S.tid = page, tid
 
+def delete_thread(tid: str):
+    D["threads"].pop(tid, None)
+    if S.tid == tid:
+        S.tid = None
+    save()
+
 # ---------- Files and Gemini ----------
 def read(f):
     name, raw = f.name, f.getvalue()
@@ -354,6 +544,27 @@ def part(name, mime, raw):
 def client():
     return genai.Client(api_key=st.secrets["GEMINI_API_KEY"])
 
+def summarize_thread_title(prompt: str, reply: str, model: str) -> str:
+    """Generate a crisp 3-5 word summary title so the user can recognize the chat later."""
+    fallback = prompt.strip().splitlines()[0][:36] or "New chat"
+    try:
+        title_prompt = (
+            "Write a clear, natural 3 to 5 word title summarizing this conversation so the user "
+            "can easily remember what it was about later. Return ONLY the title—no quotes, no punctuation, "
+            "no markdown.
+
+"
+            f"User: {prompt[:400]}
+Assistant: {reply[:400]}"
+        )
+        res = client().models.generate_content(model=model, contents=title_prompt)
+        clean = re.sub(r'^["'#*\s]+|["'#*\s.!?]+$', "", (res.text or "").strip())
+        if clean:
+            return clean[:42]
+    except Exception as e:
+        print("Title summary warning:", e)
+    return fallback
+
 def ask(prompt, files, old=None):
     """Send a message and stream the reply. `old` is the exchange being regenerated."""
     if limit is not None and D["used"] >= limit:
@@ -365,9 +576,10 @@ def ask(prompt, files, old=None):
             st.warning("You've used today's credits. They reset at midnight UK time, or see Upgrade plan.")
         return
 
-    if not S.tid or S.tid not in D["threads"]:
+    is_new_thread = not S.tid or S.tid not in D["threads"]
+    if is_new_thread:
         S.tid = uuid.uuid4().hex
-        D["threads"][S.tid] = {"title": prompt[:34], "messages": []}
+        D["threads"][S.tid] = {"title": prompt[:34], "summarized": False, "messages": []}
     msgs = D["threads"][S.tid]["messages"]
     if files:
         S.files[(S.tid, len(msgs))] = files
@@ -432,7 +644,14 @@ def ask(prompt, files, old=None):
             st.error("Couldn't get a reply, so no credit was used. Please try again.")
         return
 
-    msgs.append({"role": "model", "text": "".join(chunks), "sources": sources, "widget": widget})
+    full_reply = "".join(chunks)
+    msgs.append({"role": "model", "text": full_reply, "sources": sources, "widget": widget})
+
+    thread = D["threads"][S.tid]
+    if not thread.get("summarized") and len(msgs) >= 2:
+        thread["title"] = summarize_thread_title(prompt, full_reply, model)
+        thread["summarized"] = True
+
     D["used"] += 1
     save()
     st.rerun()
@@ -442,11 +661,6 @@ def regenerate():
     old = msgs[-2:]
     del msgs[-2:]
     S.pending = (old[0]["text"], S.files.get((S.tid, len(msgs)), []), old)
-
-def delete_chat():
-    D["threads"].pop(S.tid, None)
-    S.tid = None
-    save()
 
 # ---------- Dialogs ----------
 @st.dialog("Calendar builder")
@@ -500,17 +714,33 @@ def memory_tool():
         save()
         st.toast("Memory saved")
 
-@st.dialog("Privacy & Terms")
+@st.dialog("🌿 Zuko Privacy & Terms")
 def legal_tool():
-    st.markdown(
-        "**Terms of Service**\n"
-        "- Zuko is an AI assistant powered by Google Gemini. Responses may contain inaccuracies—always verify important financial, legal, or medical details.\n"
-        "- Paid subscriptions renew monthly via Stripe and can be cancelled anytime.\n\n"
-        "**Privacy Policy (UK GDPR)**\n"
-        "- **Data we store:** Your email address, encrypted password hash (if using email login), saved memory, and chat threads.\n"
-        "- **Third-party processors:** Prompts and uploaded files are sent to Google Gemini API to generate replies; payments are processed by Stripe.\n"
-        "- **Your rights:** You can delete your account and all stored data permanently at any time using the *Delete account* button in the sidebar."
-    )
+    st.markdown("""
+    <div class="nature-banner">
+      <h4>🦦 Calm, transparent & respectful of your space</h4>
+      <p>Just like a clear river ecosystem, we believe your data should stay clean, minimal, and completely under your control.</p>
+    </div>
+
+    <div class="nature-card">
+      <b>🌊 Terms of Use</b>
+      <ul>
+        <li>Zuko is an AI companion powered by Google Gemini. While Zuko strives to be helpful, AI can make mistakes—please double-check important financial, legal, or medical details.</li>
+        <li>Paid plans renew monthly via Stripe and can be paused or cancelled at any time.</li>
+      </ul>
+    </div>
+
+    <div class="nature-card">
+      <b>🌱 Privacy & Data Stewardship (UK GDPR)</b>
+      <ul>
+        <li><b>What we keep:</b> Your email address, encrypted password hash (if signing in with email), saved Memory notes, and conversation threads so you can revisit them.</li>
+        <li><b>Trusted partners:</b> Your prompts and uploaded files are sent to Google's Gemini API solely to generate answers; billing is handled securely by Stripe.</li>
+        <li><b>Zero clutter control:</b> Delete individual chats anytime with the bin icon in the sidebar, or wipe your entire account permanently with one click.</li>
+      </ul>
+    </div>
+
+    <div class="nature-foot">🌿 Built with care in the UK • Your conversations belong to you</div>
+    """, unsafe_allow_html=True)
 
 @st.dialog("Delete account")
 def delete_account_tool():
@@ -527,7 +757,7 @@ def delete_account_tool():
 # ---------- Sidebar ----------
 with st.sidebar:
     mark = f'<img src="{src}" alt="">' if src else "🦦"
-    st.markdown(f'<div class="brand">{mark}Zuko</div>', unsafe_allow_html=True)
+    st.markdown(f'<div class="brand">{mark}<span>Zuko</span></div>', unsafe_allow_html=True)
     st.button("New chat", key="newchat", icon=":material/edit_square:", on_click=go, args=("chat",), width="stretch")
     query = st.text_input("Search chats", placeholder="Search chats...", label_visibility="collapsed").lower()
 
@@ -539,16 +769,34 @@ with st.sidebar:
             tool()
 
     st.markdown('<div class="side-label">Recent chats</div>', unsafe_allow_html=True)
-    with st.container(height=110, border=False):
-        if not D["threads"]:
-            st.caption("Your chats will appear here.")
-        for tid, t in reversed(list(D["threads"].items())):
-            if query and query not in (t["title"] + " ".join(m["text"] for m in t["messages"])).lower():
-                continue
-            st.button(t["title"], key=tid, on_click=go, args=("chat", tid), width="stretch",
-                      type="primary" if tid == S.tid else "secondary")
-    if S.tid in D["threads"]:
-        st.button("Delete this chat", icon=":material/delete:", on_click=delete_chat, width="stretch")
+    with st.container(height=165, border=False):
+        matching_threads = [
+            (tid, t) for tid, t in reversed(list(D["threads"].items()))
+            if not query or query in (t["title"] + " ".join(m["text"] for m in t["messages"])).lower()
+        ]
+        if not matching_threads:
+            st.caption("No matching chats." if query else "Your summarized chats will appear here.")
+        for tid, t in matching_threads:
+            c_chat, c_del = st.columns([0.82, 0.18], gap="small")
+            with c_chat:
+                st.button(
+                    t["title"],
+                    key=f"open_{tid}",
+                    on_click=go,
+                    args=("chat", tid),
+                    width="stretch",
+                    type="primary" if tid == S.tid else "secondary",
+                )
+            with c_del:
+                st.button(
+                    "",
+                    key=f"del_{tid}",
+                    icon=":material/delete:",
+                    help="Delete conversation",
+                    on_click=delete_thread,
+                    args=(tid,),
+                    width="stretch",
+                )
 
     left = None if limit is None else max(0, limit - D["used"])
     pct = 100 if limit is None else round(left / limit * 100)
@@ -563,7 +811,7 @@ with st.sidebar:
     st.button("Upgrade plan", icon=":material/bolt:", on_click=go, args=("pricing",), width="stretch")
 
     if S.email:
-        st.caption(f"{S.email} ({D['plan']})")
+        st.caption(f"{S.email} • {D['plan']}")
         if st.button("Log out", icon=":material/logout:", width="stretch"):
             if getattr(st.user, "is_logged_in", False):
                 st.logout()
@@ -574,7 +822,7 @@ with st.sidebar:
     else:
         st.button("Sign up / Log in", icon=":material/person:", on_click=go, args=("auth",), width="stretch")
 
-    if st.button("Privacy & Terms", icon=":material/policy:", width="stretch"):
+    if st.button("Privacy & Terms", icon=":material/eco:", width="stretch"):
         legal_tool()
 
 # ---------- Pages ----------
