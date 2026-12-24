@@ -6,19 +6,14 @@ import io
 import json
 import os
 import uuid
-from datetime import datetime, date, timedelta, timezone
+from datetime import datetime, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import streamlit as st
 from google import genai
 from google.genai import types
-from PIL import Image, ImageChops, ImageDraw
-
-try:
-    from supabase import create_client
-except ImportError:
-    create_client = None
+from PIL import Image
 
 try:
     import pypdf
@@ -27,8 +22,7 @@ except ImportError:
 
 
 # ============================================================
-# ZUKO - PERSONAL AI ASSISTANT
-# Original otter branding and teal identity preserved.
+# ZUKO — PERSONAL AI ASSISTANT
 # ============================================================
 
 st.set_page_config(
@@ -44,307 +38,34 @@ DATA_DIR.mkdir(exist_ok=True)
 
 LONDON = ZoneInfo("Europe/London")
 
-MODEL = "gemini-2.5-flash"
-
-FREE_LIMIT = 15
+MODEL = os.getenv("GEMINI_MODEL", "gemini-2.5-flash")
 MAX_UPLOAD_MB = 10
 
 PLANS = {
-    "Free": ("£0", 15),
-    "Zuko Go": ("£5", 100),
-    "Zuko Plus": ("£15", None),
-    "Zuko Pro": ("£49", None),
+    "Free": {"price": "£0", "limit": 15},
+    "Zuko Go": {"price": "£5", "limit": 100},
+    "Zuko Plus": {"price": "£15", "limit": None},
+    "Zuko Pro": {"price": "£49", "limit": None},
 }
-
-# ============================================================
-# BRANDING
-# ============================================================
-
-@st.cache_data
-def load_logo():
-    if not LOGO.exists():
-        return None
-
-    img = Image.open(LOGO).convert("RGBA")
-
-    flat = Image.new("RGBA", img.size, "white")
-    flat.alpha_composite(img)
-
-    rgb = flat.convert("RGB")
-    white = Image.new("RGB", img.size, "white")
-
-    diff = ImageChops.difference(rgb, white).convert("L")
-    bbox = diff.point(
-        lambda v: 255 if v > 55 else 0
-    ).getbbox()
-
-    if bbox:
-        x0, y0, x1, y1 = bbox
-        img = img.crop((x0, y0, x1, y1))
-
-    side = min(img.width, img.height)
-    left = (img.width - side) // 2
-    top = (img.height - side) // 2
-
-    img = img.crop(
-        (left, top, left + side, top + side)
-    )
-
-    mask = Image.new("L", img.size, 0)
-
-    ImageDraw.Draw(mask).rounded_rectangle(
-        (1, 1, img.width - 2, img.height - 2),
-        radius=int(img.width * 0.26),
-        fill=255
-    )
-
-    img.putalpha(
-        ImageChops.multiply(
-            img.getchannel("A"), mask
-        )
-    )
-
-    img.thumbnail((256, 256))
-    return img
-
-
-logo = load_logo()
-
-logo_html = ""
-
-if logo:
-    buffer = io.BytesIO()
-    logo.save(buffer, format="PNG")
-
-    encoded = base64.b64encode(
-        buffer.getvalue()
-    ).decode()
-
-    logo_html = (
-        f'<img src="data:image/png;base64,{encoded}" '
-        'class="zuko-logo">'
-    )
 
 
 # ============================================================
-# ORIGINAL TEAL DESIGN
-# ============================================================
-
-waves = (
-    "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' "
-    "viewBox='0 0 1200 160' preserveAspectRatio='none'%3E"
-    "%3Cpath fill='%232dd4bf' fill-opacity='.07' "
-    "d='M0 80Q150 30 300 80T600 80T900 80T1200 80V160H0Z'/%3E"
-    "%3Cpath fill='%232dd4bf' fill-opacity='.05' "
-    "d='M0 115Q150 70 300 115T600 115T900 115T1200 115V160H0Z'/%3E"
-    "%3C/svg%3E"
-)
-
-st.markdown("""
-<style>
-@import url(
-'https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500&family=Inter:wght@400;500;600&display=swap'
-);
-
-html, body, .stApp, p, li, input, textarea, button {
-    font-family: 'Inter', sans-serif;
-}
-
-.stApp {
-    background:
-        url("WAVES") 0 100% / 1200px 175px repeat-x fixed,
-        url("WAVES") 400px 100% / 900px 120px repeat-x fixed,
-        radial-gradient(ellipse at 50% 0, #14b8a62e, transparent 60%),
-        #12201f;
-    color: #eef3f1;
-    animation: tide 28s linear infinite;
-}
-
-[data-testid="stSidebar"] {
-    background:
-        url("WAVES") 0 100% / 1200px 175px repeat-x fixed,
-        url("WAVES") 400px 100% / 900px 120px repeat-x fixed,
-        linear-gradient(180deg, #0b1615ee, #0e2421e6);
-    border-right: 1px solid #2dd4bf1f;
-}
-
-@keyframes tide {
-    to {
-        background-position:
-            1200px 100%, -500px 100%, 0 0;
-    }
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .stApp {
-        animation: none;
-    }
-}
-
-.block-container {
-    max-width: 950px;
-    padding-bottom: 6rem;
-}
-
-header[data-testid="stHeader"] {
-    background: transparent;
-}
-
-.zuko-logo {
-    width: 48px;
-    height: 48px;
-    object-fit: cover;
-    border-radius: 14px;
-    box-shadow: 0 5px 20px #0006,
-                0 0 0 1px #2dd4bf44;
-}
-
-.brand {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    font: 500 1.6rem 'Fraunces', serif;
-    color: #eef3f1;
-    padding: 12px 0;
-}
-
-.hero {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 15px;
-    margin: 9vh 0 2rem;
-}
-
-.hero h1 {
-    font: 500 clamp(2rem, 5vw, 3rem) 'Fraunces', serif;
-    margin: 0;
-}
-
-.hero p {
-    color: #8fb3ad;
-    margin: 3px 0;
-}
-
-[data-baseweb="input"],
-[data-baseweb="textarea"],
-[data-baseweb="select"] {
-    background: #142a28;
-    border-color: #2dd4bf33;
-    border-radius: 12px;
-}
-
-[data-testid="stChatInput"] > div {
-    background: #17312e;
-    border: 1px solid #2dd4bf55;
-    border-radius: 25px;
-}
-
-[data-testid="stChatInput"] > div:focus-within {
-    border-color: #5eead4;
-    box-shadow: 0 0 0 2px #2dd4bf1f;
-}
-
-.stButton button,
-.stFormSubmitButton button {
-    border-radius: 12px;
-    transition: .2s ease;
-}
-
-.stButton button:hover {
-    border-color: #5eead4;
-}
-
-[data-testid="stSidebar"] .stButton button {
-    background: transparent;
-    border: 1px solid transparent;
-    color: #dce8e5;
-    text-align: left;
-}
-
-[data-testid="stSidebar"] .stButton button:hover {
-    background: #17312e;
-    border-color: #2dd4bf33;
-}
-
-[data-testid="stSidebar"] .stButton button[kind="primary"] {
-    background: #1b3b37;
-    border-color: #2dd4bf55;
-}
-
-.zuko-card {
-    background: linear-gradient(180deg, #17312e, #102321);
-    border: 1px solid #2dd4bf35;
-    border-radius: 18px;
-    padding: 18px;
-    margin: 8px 0;
-}
-
-.zuko-card h3 {
-    color: #5eead4;
-    font-family: 'Fraunces', serif;
-}
-
-.metric {
-    color: #5eead4;
-    font-size: 1.7rem;
-    font-weight: 600;
-}
-
-.muted {
-    color: #8fb3ad;
-    font-size: .85rem;
-}
-
-[data-testid="stChatMessage"] {
-    background: transparent;
-}
-
-[data-testid="stChatMessage"]:has(
-    [data-testid="stChatMessageAvatarUser"],
-    [data-testid="chatAvatarIcon-user"]
-) {
-    background: #17312e;
-    border: 1px solid #2dd4bf33;
-    border-radius: 20px;
-    padding: 12px;
-}
-
-@media(max-width:640px) {
-    .block-container {
-        padding: 2.5rem .8rem 6rem;
-    }
-
-    .hero {
-        margin: 5vh 0 1.5rem;
-    }
-
-    textarea, input {
-        font-size: 16px !important;
-    }
-}
-</style>
-""".replace("WAVES", waves), unsafe_allow_html=True)
-
-
-# ============================================================
-# CONFIGURATION
+# SETTINGS
 # ============================================================
 
 def setting(name, default=""):
     try:
-        value = st.secrets.get(name, default)
-        return str(value).strip()
+        return str(st.secrets.get(name, default)).strip()
     except Exception:
         return os.getenv(name, default).strip()
 
 
-def london_now():
+def now():
     return datetime.now(LONDON)
 
 
 def today():
-    return london_now().date().isoformat()
+    return now().date().isoformat()
 
 
 def blank_data():
@@ -357,7 +78,6 @@ def blank_data():
         "transactions": [],
         "tasks": [],
         "settings": {
-            "assistant_name": "Zuko",
             "currency": "GBP"
         }
     }
@@ -367,48 +87,21 @@ def user_path(email):
     digest = hashlib.sha256(
         email.lower().encode()
     ).hexdigest()
-
     return DATA_DIR / f"{digest}.json"
 
 
-def get_supabase():
-    if not create_client:
-        return None
-
-    url = setting("SUPABASE_URL")
-    key = setting("SUPABASE_SERVICE_KEY")
-
-    if not url or not key:
-        return None
-
-    try:
-        return create_client(url, key)
-    except Exception:
-        return None
-
-
 def load_data(email):
-    sb = get_supabase()
-
-    if sb:
-        try:
-            result = (
-                sb.table("users")
-                .select("data")
-                .eq("email", email)
-                .execute()
-            )
-
-            if result.data:
-                return result.data[0]["data"]
-        except Exception:
-            pass
+    if not email:
+        return blank_data()
 
     path = user_path(email)
 
     if path.exists():
         try:
-            return json.loads(path.read_text())
+            data = json.loads(path.read_text())
+            default = blank_data()
+            default.update(data)
+            return default
         except Exception:
             pass
 
@@ -419,42 +112,349 @@ def save_data():
     if not st.session_state.user_email:
         return
 
-    email = st.session_state.user_email
-    data = st.session_state.data
-
-    sb = get_supabase()
-
-    if sb:
-        try:
-            sb.table("users").upsert({
-                "email": email,
-                "data": data,
-                "updated_at": datetime.now(
-                    timezone.utc
-                ).isoformat()
-            }).execute()
-
-            return
-        except Exception as exc:
-            st.error(
-                "Cloud saving failed. Your changes "
-                "may not be synced."
-            )
-            return
-
-    # Local fallback: suitable for development only.
-    path = user_path(email)
+    path = user_path(st.session_state.user_email)
     temp = path.with_suffix(".tmp")
 
     temp.write_text(
-        json.dumps(data, ensure_ascii=False)
+        json.dumps(
+            st.session_state.data,
+            ensure_ascii=False,
+            indent=2
+        )
     )
 
     os.replace(temp, path)
 
 
 # ============================================================
-# SESSION AND ACCOUNT
+# LOGO
+# ============================================================
+
+@st.cache_data
+def logo_base64():
+    if not LOGO.exists():
+        return ""
+
+    image = Image.open(LOGO).convert("RGBA")
+    image.thumbnail((400, 400))
+
+    output = io.BytesIO()
+    image.save(output, format="PNG")
+
+    return base64.b64encode(
+        output.getvalue()
+    ).decode()
+
+
+LOGO_B64 = logo_base64()
+
+if LOGO_B64:
+    LOGO_HTML = (
+        f'<img src="data:image/png;base64,{LOGO_B64}" '
+        'class="zuko-logo">'
+    )
+else:
+    LOGO_HTML = '<span class="logo-fallback">🦦</span>'
+
+
+# ============================================================
+# NATURE-INSPIRED DESIGN
+# ============================================================
+
+st.markdown("""
+<style>
+@import url(
+'https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;600&family=Inter:wght@400;500;600;700&display=swap'
+);
+
+:root {
+    --background: #0b1917;
+    --sidebar: #0a1514;
+    --surface: #142724;
+    --surface-light: #19332f;
+    --border: #28544c;
+    --teal: #2dd4bf;
+    --teal-light: #5eead4;
+    --text: #edf5f1;
+    --muted: #91aaa3;
+}
+
+html, body, [class*="css"] {
+    font-family: 'Inter', sans-serif;
+}
+
+.stApp {
+    background:
+        radial-gradient(
+            ellipse at 50% 0%,
+            rgba(45, 212, 191, .07),
+            transparent 55%
+        ),
+        linear-gradient(
+            180deg,
+            #0b1917 0%,
+            #0c1d1a 100%
+        );
+    color: var(--text);
+}
+
+/* Subtle water waves — intentionally static */
+
+.stApp::after {
+    content: "";
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 150px;
+    pointer-events: none;
+    z-index: 0;
+    opacity: .55;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1200 160' preserveAspectRatio='none'%3E%3Cpath fill='%232dd4bf' fill-opacity='.07' d='M0 80 Q150 25 300 80 T600 80 T900 80 T1200 80 V160 H0Z'/%3E%3Cpath fill='%232dd4bf' fill-opacity='.06' d='M0 115 Q150 70 300 115 T600 115 T900 115 T1200 115 V160 H0Z'/%3E%3C/svg%3E");
+    background-size: 100% 100%;
+}
+
+.block-container {
+    max-width: 1100px;
+    padding-top: 2rem;
+    padding-bottom: 7rem;
+    position: relative;
+    z-index: 1;
+}
+
+header[data-testid="stHeader"] {
+    background: transparent;
+}
+
+/* Sidebar */
+
+[data-testid="stSidebar"] {
+    background: var(--sidebar);
+    border-right: 1px solid rgba(45,212,191,.15);
+}
+
+[data-testid="stSidebar"] > div:first-child {
+    padding-top: 1.2rem;
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 0 22px;
+    font-family: 'Fraunces', serif;
+    font-size: 1.8rem;
+    color: var(--text);
+}
+
+.zuko-logo {
+    width: 45px;
+    height: 45px;
+    object-fit: contain;
+    border-radius: 13px;
+}
+
+.logo-fallback {
+    font-size: 36px;
+}
+
+[data-testid="stSidebar"] .stButton button {
+    background: transparent;
+    border: 1px solid transparent;
+    color: #dce8e5;
+    border-radius: 11px;
+    text-align: left;
+    min-height: 42px;
+}
+
+[data-testid="stSidebar"] .stButton button:hover {
+    background: var(--surface);
+    border-color: var(--border);
+}
+
+[data-testid="stSidebar"] .stButton button[kind="primary"] {
+    background: #173a34;
+    border-color: rgba(45,212,191,.4);
+}
+
+[data-testid="stSidebar"] hr {
+    border-color: rgba(45,212,191,.15);
+}
+
+/* Typography */
+
+h1, h2, h3 {
+    font-family: 'Fraunces', serif !important;
+    color: var(--text) !important;
+}
+
+.hero {
+    text-align: center;
+    margin: 11vh auto 3rem;
+    position: relative;
+}
+
+.hero img {
+    width: 76px;
+    height: 76px;
+    object-fit: contain;
+    border-radius: 22px;
+    margin-bottom: 15px;
+}
+
+.hero h1 {
+    font-size: clamp(2.3rem, 5vw, 3.2rem);
+    margin: 0;
+}
+
+.hero p {
+    color: var(--muted);
+    font-size: 1.15rem;
+    margin-top: 8px;
+}
+
+/* Chat */
+
+[data-testid="stChatInput"] > div {
+    background: #142b27;
+    border: 1px solid #2dd4bf55;
+    border-radius: 22px;
+}
+
+[data-testid="stChatInput"] > div:focus-within {
+    border-color: var(--teal);
+    box-shadow: 0 0 0 2px rgba(45,212,191,.1);
+}
+
+[data-testid="stChatMessage"] {
+    background: transparent;
+}
+
+[data-testid="stChatMessage"]:has(
+    [data-testid="chatAvatarIcon-user"]
+) {
+    background: #17312e;
+    border: 1px solid rgba(45,212,191,.2);
+    border-radius: 17px;
+    padding: 12px;
+}
+
+/* Inputs */
+
+[data-baseweb="input"],
+[data-baseweb="textarea"],
+[data-baseweb="select"] {
+    background: var(--surface);
+    border-color: var(--border);
+    border-radius: 11px;
+}
+
+input, textarea {
+    color: var(--text) !important;
+}
+
+.stButton button,
+.stFormSubmitButton button {
+    border-radius: 11px;
+    transition: .15s ease;
+}
+
+.stButton button:hover {
+    border-color: var(--teal);
+}
+
+/* Cards */
+
+.zuko-card {
+    background: linear-gradient(
+        145deg,
+        #17332f,
+        #10231f
+    );
+    border: 1px solid rgba(45,212,191,.25);
+    border-radius: 17px;
+    padding: 20px;
+    margin: 8px 0;
+}
+
+.zuko-card h3 {
+    color: var(--teal-light) !important;
+}
+
+.metric {
+    color: var(--teal-light);
+    font-size: 1.8rem;
+    font-weight: 700;
+}
+
+.muted {
+    color: var(--muted);
+    font-size: .88rem;
+}
+
+/* Pricing */
+
+.price-card {
+    background: #142b27;
+    border: 1px solid #28544c;
+    border-radius: 18px;
+    padding: 23px;
+    height: 100%;
+}
+
+.price-card.featured {
+    border: 2px solid var(--teal);
+    background: #173832;
+}
+
+.price {
+    font-size: 2.1rem;
+    font-weight: 700;
+    margin: 15px 0;
+}
+
+.price-card ul {
+    padding-left: 20px;
+    line-height: 2;
+}
+
+/* Mobile */
+
+@media(max-width: 640px) {
+    .block-container {
+        padding: 1rem .8rem 6rem;
+    }
+
+    .hero {
+        margin: 7vh auto 2rem;
+    }
+
+    .hero img {
+        width: 64px;
+        height: 64px;
+    }
+
+    .hero p {
+        font-size: 1rem;
+    }
+
+    textarea, input {
+        font-size: 16px !important;
+    }
+}
+
+@media(prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation: none !important;
+        transition: none !important;
+    }
+}
+</style>
+""", unsafe_allow_html=True)
+
+
+# ============================================================
+# SESSION STATE
 # ============================================================
 
 defaults = {
@@ -463,7 +463,7 @@ defaults = {
     "current_thread": None,
     "page": "Chat",
     "guest_used": 0,
-    "pending_file": None
+    "login_mode": "Sign In"
 }
 
 for key, value in defaults.items():
@@ -471,23 +471,22 @@ for key, value in defaults.items():
         st.session_state[key] = value
 
 
-if getattr(st.user, "is_logged_in", False):
-    email = st.user.email
+# Optional Streamlit OIDC login.
+try:
+    if st.user.is_logged_in:
+        email = st.user.email
 
-    if email:
-        email = email.strip().lower()
+        if email:
+            email = email.strip().lower()
 
-        if st.session_state.user_email != email:
-            st.session_state.user_email = email
-            st.session_state.data = load_data(email)
+            if st.session_state.user_email != email:
+                st.session_state.user_email = email
+                st.session_state.data = load_data(email)
+except Exception:
+    pass
 
 
 D = st.session_state.data
-
-if D.get("day") != today():
-    D["day"] = today()
-    D["used"] = 0
-    save_data()
 
 D.setdefault("threads", {})
 D.setdefault("memory", "")
@@ -496,22 +495,15 @@ D.setdefault("tasks", [])
 D.setdefault("settings", {})
 D.setdefault("plan", "Free")
 D.setdefault("used", 0)
+D.setdefault("day", today())
 
 if D["plan"] not in PLANS:
     D["plan"] = "Free"
 
-
-def current_limit():
-    if not st.session_state.user_email:
-        return 3
-
-    return PLANS[D["plan"]][1]
-
-
-def can_chat():
-    limit = current_limit()
-
-    return limit is None or D["used"] < limit
+if D["day"] != today():
+    D["day"] = today()
+    D["used"] = 0
+    save_data()
 
 
 # ============================================================
@@ -531,35 +523,45 @@ def get_ai_client():
         return None
 
 
-def system_prompt():
-    memory = D.get("memory", "")
+def current_limit():
+    if not st.session_state.user_email:
+        return 3
 
+    return PLANS[D["plan"]]["limit"]
+
+
+def can_chat():
+    limit = current_limit()
+    used = D["used"] if st.session_state.user_email else st.session_state.guest_used
+
+    return limit is None or used < limit
+
+
+def system_prompt():
     return f"""
 You are Zuko, a capable personal AI assistant.
 
-Your identity:
-- Your name is Zuko.
-- You are helpful, intelligent and practical.
-- You communicate naturally and clearly.
-- You help with everyday tasks, organisation,
-  learning, planning and understanding money.
-- You do not invent facts or claim actions
-  you have not completed.
+Your job is to provide excellent answers and help users
+with learning, writing, planning, organisation, research
+and understanding their finances.
 
-User's saved preferences and memory:
-{memory[:8000]}
+Your personality:
+- Natural, intelligent and friendly.
+- Clear and practical.
+- Confident without pretending to know everything.
+- Honest about uncertainty.
+- Never claim to have performed an action you did not perform.
 
-Important:
-- Be honest about uncertainty.
-- Explain complicated things simply.
-- Do not pretend to access external accounts
-  or complete actions without the necessary tools.
-- Never claim to have changed a bank balance,
-  sent a payment or created an external reminder.
+You can help users think through budgets and plans,
+but you cannot access their bank accounts unless a
+proper integration is configured.
+
+User-provided memory:
+{D.get("memory", "")[:8000]}
 """
 
 
-def ask_zuko(prompt, uploaded=None):
+def ask_zuko(prompt, uploaded_parts=None):
     client = get_ai_client()
 
     if not client:
@@ -577,7 +579,7 @@ def ask_zuko(prompt, uploaded=None):
         D["threads"][tid] = {
             "title": prompt[:45],
             "messages": [],
-            "created": london_now().isoformat()
+            "created": now().isoformat()
         }
 
     thread = D["threads"][tid]
@@ -594,8 +596,8 @@ def ask_zuko(prompt, uploaded=None):
 
     parts = [types.Part(text=prompt)]
 
-    if uploaded:
-        parts.extend(uploaded)
+    if uploaded_parts:
+        parts.extend(uploaded_parts)
 
     contents.append(
         types.Content(role="user", parts=parts)
@@ -614,30 +616,31 @@ def ask_zuko(prompt, uploaded=None):
     answer = response.text
 
     if not answer:
-        raise RuntimeError(
-            "Zuko could not produce a response. Please try again."
-        )
+        raise RuntimeError("Zuko could not generate a response.")
 
     thread["messages"].append({
         "role": "user",
         "content": prompt,
-        "time": london_now().isoformat()
+        "time": now().isoformat()
     })
 
     thread["messages"].append({
         "role": "model",
         "content": answer,
-        "time": london_now().isoformat()
+        "time": now().isoformat()
     })
 
-    D["used"] += 1
-    save_data()
+    if st.session_state.user_email:
+        D["used"] += 1
+        save_data()
+    else:
+        st.session_state.guest_used += 1
 
     return answer
 
 
 # ============================================================
-# FILE PROCESSING
+# FILE UPLOADS
 # ============================================================
 
 def process_upload(upload):
@@ -647,7 +650,6 @@ def process_upload(upload):
         raise ValueError("Files must be 10 MB or smaller.")
 
     name = upload.name.lower()
-    mime = upload.type or ""
 
     if name.endswith((".png", ".jpg", ".jpeg", ".webp")):
         image = Image.open(io.BytesIO(raw)).convert("RGB")
@@ -665,9 +667,7 @@ def process_upload(upload):
 
     if name.endswith(".pdf"):
         if not pypdf:
-            raise ValueError(
-                "Install pypdf to read PDF documents."
-            )
+            raise ValueError("Install pypdf to read PDF files.")
 
         reader = pypdf.PdfReader(io.BytesIO(raw))
 
@@ -677,153 +677,131 @@ def process_upload(upload):
         )
 
         if not text.strip():
-            raise ValueError(
-                "No readable text found in this PDF."
-            )
+            raise ValueError("No readable text found in this PDF.")
 
-        return [
-            types.Part(
-                text="Document contents:\n" + text[:50000]
-            )
-        ]
+        return [types.Part(text="PDF contents:\n" + text[:50000])]
 
     if name.endswith(".csv"):
         text = raw.decode("utf-8-sig", errors="replace")
-        return [
-            types.Part(
-                text="CSV file contents:\n" + text[:40000]
-            )
-        ]
+        return [types.Part(text="CSV contents:\n" + text[:40000])]
 
     if name.endswith(".txt"):
         text = raw.decode("utf-8", errors="replace")
-        return [
-            types.Part(text=text[:40000])
-        ]
+        return [types.Part(text=text[:40000])]
 
-    raise ValueError("Unsupported file format.")
+    raise ValueError("Unsupported file type.")
 
 
 # ============================================================
 # SIDEBAR
 # ============================================================
 
-with st.sidebar:
+def sidebar():
+    with st.sidebar:
+        st.markdown(
+            f'<div class="brand">{LOGO_HTML}<span>Zuko</span></div>',
+            unsafe_allow_html=True
+        )
 
-    st.markdown(
-        f'<div class="brand">{logo_html}<span>Zuko</span></div>',
-        unsafe_allow_html=True
-    )
-
-    st.caption("YOUR PERSONAL AI ASSISTANT")
-
-    if st.button(
-        "＋  New chat",
-        key="new_chat",
-        use_container_width=True
-    ):
-        tid = str(uuid.uuid4())
-
-        D["threads"][tid] = {
-            "title": "New conversation",
-            "messages": [],
-            "created": london_now().isoformat()
-        }
-
-        st.session_state.current_thread = tid
-        st.session_state.page = "Chat"
-        st.rerun()
-
-    st.divider()
-
-    pages = [
-        ("Chat", "💬"),
-        ("Dashboard", "🏡"),
-        ("Spending", "💳"),
-        ("Planner", "📅"),
-        ("Memory", "🧠"),
-        ("Settings", "⚙️")
-    ]
-
-    for page, icon in pages:
-        if st.button(
-            f"{icon}  {page}",
-            key=f"nav_{page}",
-            use_container_width=True,
-            type=(
-                "primary"
-                if st.session_state.page == page
-                else "secondary"
-            )
-        ):
-            st.session_state.page = page
-            st.rerun()
-
-    st.divider()
-
-    st.markdown("**RECENT CHATS**")
-
-    search = st.text_input(
-        "Search conversations",
-        placeholder="Search chats...",
-        label_visibility="collapsed"
-    )
-
-    threads = sorted(
-        D["threads"].items(),
-        key=lambda item: item[1].get("created", ""),
-        reverse=True
-    )
-
-    for tid, thread in threads[:30]:
-        title = thread.get("title", "Conversation")
-
-        if search.lower() not in title.lower():
-            continue
-
-        if st.button(
-            title[:35],
-            key=f"thread_{tid}",
-            use_container_width=True
-        ):
-            st.session_state.current_thread = tid
+        if st.button("＋  New chat", use_container_width=True):
+            st.session_state.current_thread = None
             st.session_state.page = "Chat"
             st.rerun()
 
-    st.divider()
+        st.divider()
 
-    st.markdown("**YOUR PLAN**")
-
-    limit = current_limit()
-
-    if limit is None:
-        usage = "Unlimited"
-    else:
-        usage = f"{D['used']} / {limit}"
-
-    st.markdown(
-        f"""
-        <div class="zuko-card">
-            <b>{D['plan']}</b>
-            <div class="metric">{usage}</div>
-            <div class="muted">Daily AI messages used</div>
-        </div>
-        """,
-        unsafe_allow_html=True
-    )
-
-    if st.session_state.user_email:
-        st.caption(st.session_state.user_email)
-
-        if st.button("Sign out", use_container_width=True):
-            st.logout()
-    else:
-        st.caption("Guest mode · Your data is temporary")
-
-        st.info(
-            "Sign-in can be enabled through Streamlit "
-            "authentication configuration."
+        search = st.text_input(
+            "Search chats",
+            placeholder="Search chats...",
+            label_visibility="collapsed"
         )
+
+        st.markdown("**RECENT CHATS**")
+
+        threads = sorted(
+            D["threads"].items(),
+            key=lambda item: item[1].get("created", ""),
+            reverse=True
+        )
+
+        for tid, thread in threads[:40]:
+            title = thread.get("title", "Conversation")
+
+            if search.lower() not in title.lower():
+                continue
+
+            if st.button(
+                "▢  " + title[:30],
+                key="thread_" + tid,
+                use_container_width=True
+            ):
+                st.session_state.current_thread = tid
+                st.session_state.page = "Chat"
+                st.rerun()
+
+        st.divider()
+
+        navigation = [
+            ("Chat", "💬"),
+            ("Spending", "◈"),
+            ("Planner", "▦"),
+            ("Memory", "✧"),
+            ("Settings", "⚙")
+        ]
+
+        for page, icon in navigation:
+            if st.button(
+                f"{icon}  {page}",
+                key="nav_" + page,
+                use_container_width=True,
+                type="primary" if st.session_state.page == page else "secondary"
+            ):
+                st.session_state.page = page
+                st.rerun()
+
+        st.divider()
+
+        if st.button("♛  Upgrade", use_container_width=True):
+            st.session_state.page = "Subscriptions"
+            st.rerun()
+
+        st.caption("YOUR PLAN")
+
+        limit = current_limit()
+
+        if limit is None:
+            usage = "Unlimited"
+        else:
+            used = D["used"] if st.session_state.user_email else st.session_state.guest_used
+            usage = f"{used} / {limit}"
+
+        st.markdown(
+            f"""
+            <div class="zuko-card">
+                <b>{D['plan']}</b>
+                <div class="metric">{usage}</div>
+                <div class="muted">Daily AI messages</div>
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
+
+        if st.session_state.user_email:
+            st.caption(st.session_state.user_email)
+
+            if st.button("Sign out", use_container_width=True):
+                try:
+                    st.logout()
+                except Exception:
+                    st.session_state.user_email = None
+                    st.session_state.data = blank_data()
+
+                st.rerun()
+        else:
+            st.caption("Guest account")
+
+
+sidebar()
 
 
 # ============================================================
@@ -831,45 +809,9 @@ with st.sidebar:
 # ============================================================
 
 def chat_page():
-
     tid = st.session_state.current_thread
 
-    if not tid or tid not in D["threads"]:
-        st.markdown(
-            f"""
-            <div class="hero">
-                {logo_html}
-                <div>
-                    <h1>Hey, I'm Zuko.</h1>
-                    <p>Your AI. Your money. Your everyday life.</p>
-                </div>
-            </div>
-            """,
-            unsafe_allow_html=True
-        )
-
-        st.markdown(
-            "### What can I help you with today?"
-        )
-
-        cols = st.columns(2)
-
-        starters = [
-            "Help me organise my day",
-            "Analyse my spending",
-            "Explain something complicated",
-            "Help me plan my week"
-        ]
-
-        for i, starter in enumerate(starters):
-            if cols[i % 2].button(
-                starter,
-                use_container_width=True
-            ):
-                st.session_state.quick_prompt = starter
-                st.rerun()
-
-    else:
+    if tid and tid in D["threads"]:
         thread = D["threads"][tid]
 
         st.markdown(
@@ -877,36 +819,42 @@ def chat_page():
         )
 
         for message in thread["messages"]:
-            role = (
-                "user"
-                if message["role"] == "user"
-                else "assistant"
-            )
+            role = "user" if message["role"] == "user" else "assistant"
 
             with st.chat_message(role):
                 st.markdown(message["content"])
 
+    else:
+        if LOGO_B64:
+            hero_logo = LOGO_HTML
+        else:
+            hero_logo = "🦦"
+
+        st.markdown(
+            f"""
+            <div class="hero">
+                {hero_logo}
+                <h1>Hey, Zuko.</h1>
+                <p>How can I help you today?</p>
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
+
     uploaded = st.file_uploader(
         "Attach a file",
         type=["png", "jpg", "jpeg", "webp", "pdf", "csv", "txt"],
-        key="chat_upload"
+        key="chat_upload",
+        label_visibility="collapsed"
     )
 
-    prompt = st.chat_input(
-        "Message Zuko..."
-    )
+    prompt = st.chat_input("Message Zuko...")
 
-    quick = st.session_state.pop(
-        "quick_prompt", None
-    )
-
-    if prompt or quick:
-
-        prompt = prompt or quick
-
+    if prompt:
         if not can_chat():
             st.warning(
-                "You've reached your current daily message limit."
+                "You've reached your daily message limit. "
+                "You can upgrade your plan to get more messages."
             )
             return
 
@@ -919,128 +867,60 @@ def chat_page():
                 st.error(str(exc))
                 return
 
-        if not st.session_state.current_thread:
-            tid = str(uuid.uuid4())
-
-            D["threads"][tid] = {
-                "title": prompt[:45],
-                "messages": [],
-                "created": london_now().isoformat()
-            }
-
-            st.session_state.current_thread = tid
-
-        with st.chat_message("user"):
-            st.markdown(prompt)
-
-            if uploaded:
-                st.caption(f"Attached: {uploaded.name}")
-
-        with st.chat_message("assistant"):
-            with st.spinner("Zuko is thinking..."):
-                try:
-                    answer = ask_zuko(
-                        prompt,
-                        file_parts
-                    )
-                    st.markdown(answer)
-
-                except Exception as exc:
-                    st.error(
-                        f"Zuko couldn't respond: {exc}"
-                    )
+        with st.spinner("Zuko is thinking..."):
+            try:
+                answer = ask_zuko(prompt, file_parts)
+            except Exception as exc:
+                st.error(f"Something went wrong: {exc}")
+                return
 
         st.rerun()
 
 
 # ============================================================
-# DASHBOARD
+# SPENDING PAGE
 # ============================================================
 
-def dashboard_page():
+def spending_page():
+    st.title("Spending")
+    st.caption("Keep track of your money in one place.")
 
-    st.title("Your dashboard")
-    st.caption("A little overview of your day.")
+    transactions = D["transactions"]
 
     total = sum(
-        float(t["amount"])
-        for t in D["transactions"]
-        if t["type"] == "Expense"
-        and t["date"] == today()
+        float(item.get("amount", 0))
+        for item in transactions
     )
 
-    completed = sum(
-        1 for task in D["tasks"]
-        if task["done"]
+    income = sum(
+        float(item.get("amount", 0))
+        for item in transactions
+        if item.get("kind") == "Income"
     )
 
-    pending = sum(
-        1 for task in D["tasks"]
-        if not task["done"]
+    expenses = sum(
+        float(item.get("amount", 0))
+        for item in transactions
+        if item.get("kind") == "Expense"
     )
 
     a, b, c = st.columns(3)
 
-    a.metric("Today's spending", f"£{total:.2f}")
-    b.metric("Completed tasks", completed)
-    c.metric("Pending tasks", pending)
+    a.metric("Income", f"£{income:.2f}")
+    b.metric("Expenses", f"£{expenses:.2f}")
+    c.metric("Difference", f"£{income - expenses:.2f}")
 
-    st.markdown("### Your upcoming tasks")
+    st.divider()
+    st.subheader("Add transaction")
 
-    upcoming = [
-        task for task in D["tasks"]
-        if not task["done"]
-    ]
-
-    if not upcoming:
-        st.info("Nothing pending. Add something in your planner.")
-    else:
-        for task in upcoming[:5]:
-            st.markdown(
-                f"""
-                <div class="zuko-card">
-                    <b>{task['title']}</b>
-                    <div class="muted">{task['date']}</div>
-                </div>
-                """,
-                unsafe_allow_html=True
-            )
-
-    st.markdown("### Recent activity")
-
-    for item in D["transactions"][-5:][::-1]:
-        st.write(
-            f"{item['date']} · {item['category']} · "
-            f"£{item['amount']:.2f}"
-        )
-
-
-# ============================================================
-# SPENDING MANAGER
-# ============================================================
-
-def spending_page():
-
-    st.title("Spending manager")
-    st.caption("Understand where your money goes.")
-
-    with st.form("add_transaction"):
-
-        st.subheader("Add a transaction")
-
-        kind = st.selectbox(
-            "Transaction type",
-            ["Expense", "Income"]
-        )
-
+    with st.form("transaction_form"):
+        description = st.text_input("Description")
         amount = st.number_input(
             "Amount (£)",
             min_value=0.01,
-            max_value=1000000.0,
-            value=10.0,
             step=1.0
         )
-
+        kind = st.selectbox("Type", ["Expense", "Income"])
         category = st.selectbox(
             "Category",
             [
@@ -1054,122 +934,90 @@ def spending_page():
             ]
         )
 
-        description = st.text_input(
-            "Description (optional)"
-        )
-
         submitted = st.form_submit_button(
-            "Save transaction",
+            "Add transaction",
             use_container_width=True
         )
 
         if submitted:
-            D["transactions"].append({
-                "id": str(uuid.uuid4()),
-                "type": kind,
-                "amount": round(amount, 2),
-                "category": category,
-                "description": description,
-                "date": today()
-            })
-
-            save_data()
-            st.success("Transaction saved.")
-            st.rerun()
+            if description.strip():
+                D["transactions"].append({
+                    "id": str(uuid.uuid4()),
+                    "description": description.strip(),
+                    "amount": float(amount),
+                    "kind": kind,
+                    "category": category,
+                    "date": today()
+                })
+                save_data()
+                st.success("Transaction added.")
+                st.rerun()
+            else:
+                st.warning("Enter a description.")
 
     st.divider()
+    st.subheader("Recent transactions")
 
-    expenses = [
-        item for item in D["transactions"]
-        if item["type"] == "Expense"
-    ]
+    if transactions:
+        for item in reversed(transactions[-20:]):
+            symbol = "+" if item["kind"] == "Income" else "−"
 
-    income = [
-        item for item in D["transactions"]
-        if item["type"] == "Income"
-    ]
-
-    total_expenses = sum(
-        item["amount"] for item in expenses
-    )
-
-    total_income = sum(
-        item["amount"] for item in income
-    )
-
-    a, b, c = st.columns(3)
-
-    a.metric("Total expenses", f"£{total_expenses:.2f}")
-    b.metric("Total income", f"£{total_income:.2f}")
-    c.metric(
-        "Difference",
-        f"£{total_income - total_expenses:.2f}"
-    )
-
-    st.subheader("Your transactions")
-
-    if expenses or income:
-        for item in D["transactions"][::-1]:
-            sign = (
-                "+"
-                if item["type"] == "Income"
-                else "-"
+            st.markdown(
+                f"""
+                <div class="zuko-card">
+                    <b>{item['description']}</b>
+                    <span style="float:right">{symbol}£{item['amount']:.2f}</span>
+                    <div class="muted">
+                        {item['category']} · {item['date']}
+                    </div>
+                </div>
+                """,
+                unsafe_allow_html=True
             )
 
-            st.write(
-                f"{item['date']} | {item['category']} | "
-                f"{sign}£{item['amount']:.2f}"
-            )
-
-            if item.get("description"):
-                st.caption(item["description"])
-
-    else:
-        st.info("Your transactions will appear here.")
-
-    if D["transactions"]:
-        csv_buffer = io.StringIO()
-
+        output = io.StringIO()
         writer = csv.DictWriter(
-            csv_buffer,
+            output,
             fieldnames=[
-                "date", "type", "amount",
-                "category", "description"
+                "description",
+                "amount",
+                "kind",
+                "category",
+                "date"
             ]
         )
-
         writer.writeheader()
 
-        for item in D["transactions"]:
-            writer.writerow(item)
+        for item in transactions:
+            writer.writerow({
+                key: item.get(key, "")
+                for key in writer.fieldnames
+            })
 
         st.download_button(
-            "Download transactions CSV",
-            data=csv_buffer.getvalue(),
+            "Download transactions as CSV",
+            output.getvalue(),
             file_name="zuko_transactions.csv",
             mime="text/csv"
         )
+    else:
+        st.info("Your transactions will appear here.")
 
 
 # ============================================================
-# DAILY PLANNER
+# PLANNER PAGE
 # ============================================================
 
 def planner_page():
+    st.title("Your planner")
+    st.caption("Organise your day and keep track of tasks.")
 
-    st.title("Daily planner")
-    st.caption("Keep your day organised.")
-
-    with st.form("new_task"):
-
-        title = st.text_input(
-            "What do you need to do?",
-            placeholder="Finish homework..."
-        )
-
-        due = st.date_input(
-            "Due date",
-            value=london_now().date()
+    with st.form("task_form"):
+        task = st.text_input("What do you need to do?")
+        due = st.date_input("Date")
+        priority = st.selectbox(
+            "Priority",
+            ["Normal", "Important", "High"]
         )
 
         submitted = st.form_submit_button(
@@ -1178,163 +1026,325 @@ def planner_page():
         )
 
         if submitted:
-
-            if not title.strip():
-                st.warning("Enter a task first.")
-            else:
+            if task.strip():
                 D["tasks"].append({
                     "id": str(uuid.uuid4()),
-                    "title": title.strip(),
+                    "task": task.strip(),
                     "date": due.isoformat(),
+                    "priority": priority,
                     "done": False
                 })
-
                 save_data()
-                st.success("Task added.")
                 st.rerun()
+            else:
+                st.warning("Enter a task.")
 
     st.divider()
-
     st.subheader("Your tasks")
 
     if not D["tasks"]:
         st.info("You haven't added any tasks yet.")
         return
 
-    for task in D["tasks"]:
+    for item in D["tasks"]:
+        left, right = st.columns([5, 1])
 
-        col1, col2 = st.columns([5, 1])
-
-        with col1:
+        with left:
             checked = st.checkbox(
-                f"{task['title']} · {task['date']}",
-                value=task["done"],
-                key=f"task_{task['id']}"
+                f"{item['task']}  ·  {item['date']}  ·  {item['priority']}",
+                value=item["done"],
+                key="task_" + item["id"]
             )
 
-            if checked != task["done"]:
-                task["done"] = checked
-                save_data()
-                st.rerun()
+        if checked != item["done"]:
+            item["done"] = checked
+            save_data()
+            st.rerun()
 
-        with col2:
-            if st.button(
-                "🗑️",
-                key=f"delete_task_{task['id']}"
-            ):
-                D["tasks"].remove(task)
+        with right:
+            if st.button("✕", key="delete_" + item["id"]):
+                D["tasks"] = [
+                    task for task in D["tasks"]
+                    if task["id"] != item["id"]
+                ]
                 save_data()
                 st.rerun()
 
 
 # ============================================================
-# PERSONAL MEMORY
+# MEMORY PAGE
 # ============================================================
 
 def memory_page():
-
-    st.title("Zuko memory")
-
+    st.title("Zuko's memory")
     st.caption(
-        "Manage the information Zuko can use "
-        "to personalise your conversations."
+        "Save information you'd like Zuko to use in future conversations."
     )
 
     memory = st.text_area(
-        "Your saved memory",
+        "Your saved information",
         value=D.get("memory", ""),
         height=250,
-        max_chars=8000,
-        help="Only add information you are comfortable storing."
+        placeholder="For example: I prefer short explanations..."
     )
 
-    if st.button(
-        "Save memory",
-        use_container_width=True
-    ):
-        D["memory"] = memory.strip()
+    if st.button("Save memory", type="primary"):
+        D["memory"] = memory
         save_data()
-        st.success("Memory updated.")
+        st.success("Your memory has been saved.")
+
+
+# ============================================================
+# SUBSCRIPTIONS PAGE
+# ============================================================
+
+def subscriptions_page():
+    st.title("Choose your Zuko plan")
+    st.caption("Get more from your personal AI assistant.")
+
+    plans = [
+        {
+            "name": "Free",
+            "price": "£0",
+            "description": "A simple way to get started.",
+            "features": [
+                "15 AI messages per day",
+                "Core AI chat",
+                "Basic personal memory"
+            ]
+        },
+        {
+            "name": "Zuko Go",
+            "price": "£5",
+            "description": "For everyday use.",
+            "features": [
+                "100 AI messages per day",
+                "File uploads",
+                "Spending tracker",
+                "Daily planner"
+            ]
+        },
+        {
+            "name": "Zuko Plus",
+            "price": "£15",
+            "description": "For people who use Zuko often.",
+            "features": [
+                "Unlimited AI messages",
+                "File analysis",
+                "Personal memory",
+                "Everyday organisation"
+            ]
+        },
+        {
+            "name": "Zuko Pro",
+            "price": "£49",
+            "description": "For power users.",
+            "features": [
+                "Everything in Plus",
+                "Advanced AI tools",
+                "More personalisation",
+                "Priority features"
+            ]
+        }
+    ]
+
+    columns = st.columns(4)
+
+    for column, plan in zip(columns, plans):
+        with column:
+            featured = plan["name"] == "Zuko Plus"
+
+            css_class = "price-card featured" if featured else "price-card"
+
+            features = "".join(
+                f"<li>{feature}</li>"
+                for feature in plan["features"]
+            )
+
+            st.markdown(
+                f"""
+                <div class="{css_class}">
+                    <h3>{plan['name']}</h3>
+                    <p class="muted">{plan['description']}</p>
+                    <div class="price">{plan['price']}<small>/month</small></div>
+                    <hr>
+                    <ul>{features}</ul>
+                </div>
+                """,
+                unsafe_allow_html=True
+            )
+
+            if D["plan"] == plan["name"]:
+                st.button(
+                    "Current plan",
+                    key="plan_current_" + plan["name"],
+                    disabled=True,
+                    use_container_width=True
+                )
+            else:
+                st.button(
+                    "Choose plan",
+                    key="plan_" + plan["name"],
+                    use_container_width=True,
+                    disabled=True
+                )
 
     st.info(
-        "Memory is included in future AI prompts. "
-        "It is not a complete automatic learning system."
+        "Subscription checkout is not connected yet. "
+        "Plan selection is currently a design preview."
     )
 
 
 # ============================================================
-# SETTINGS
+# SETTINGS PAGE
 # ============================================================
 
 def settings_page():
-
     st.title("Settings")
 
-    st.subheader("Your account")
+    st.subheader("Account")
 
     if st.session_state.user_email:
-        st.write(st.session_state.user_email)
+        st.write("Signed in as:", st.session_state.user_email)
     else:
-        st.info("You are currently using guest mode.")
-
-    st.subheader("Your subscription")
-
-    st.write(f"Current plan: **{D['plan']}**")
-
-    for name, details in PLANS.items():
-        price, credits = details
-
-        st.markdown(
-            f"""
-            <div class="zuko-card">
-                <b>{name}</b>
-                <div class="metric">{price}</div>
-                <div class="muted">
-                    {"Unlimited daily messages"
-                     if credits is None
-                     else str(credits) + " daily messages"}
-                </div>
-            </div>
-            """,
-            unsafe_allow_html=True
-        )
-
-    st.caption(
-        "Paid plan checkout is not enabled in this "
-        "replacement version."
-    )
+        st.write("You are currently using guest mode.")
 
     st.divider()
 
-    st.subheader("Data")
+    st.subheader("Personalisation")
 
-    if st.button(
-        "Delete all conversations",
-        use_container_width=True
-    ):
+    currency = st.selectbox(
+        "Currency",
+        ["GBP", "USD", "EUR"],
+        index=["GBP", "USD", "EUR"].index(
+            D["settings"].get("currency", "GBP")
+        )
+    )
+
+    if st.button("Save settings"):
+        D["settings"]["currency"] = currency
+        save_data()
+        st.success("Settings saved.")
+
+    st.divider()
+
+    st.subheader("Conversation data")
+
+    if st.button("Delete all conversations"):
         D["threads"] = {}
         st.session_state.current_thread = None
         save_data()
         st.success("Conversations deleted.")
         st.rerun()
 
-    st.warning(
-        "Deleting your account and all cloud data "
-        "requires a separate verified account-deletion workflow."
+
+# ============================================================
+# LOGIN PAGE
+# ============================================================
+
+def login_page():
+    st.markdown(
+        """
+        <style>
+        [data-testid="stSidebar"] {
+            display: none;
+        }
+
+        .login-brand {
+            text-align: center;
+            margin-top: 8vh;
+        }
+
+        .login-brand img {
+            width: 115px;
+            height: 115px;
+            object-fit: contain;
+            border-radius: 25px;
+        }
+
+        .login-brand h1 {
+            font-size: 3.5rem;
+            margin-top: 12px;
+        }
+
+        .login-brand p {
+            color: #91aaa3;
+        }
+
+        .login-box {
+            background: #142b27;
+            border: 1px solid #28544c;
+            border-radius: 20px;
+            padding: 28px;
+        }
+        </style>
+        """,
+        unsafe_allow_html=True
     )
+
+    left, right = st.columns([1, 1.15], gap="large")
+
+    with left:
+        st.markdown(
+            f"""
+            <div class="login-brand">
+                {LOGO_HTML}
+                <h1>Zuko</h1>
+                <p>Your personal AI assistant.</p>
+                <p>Chat. Organise. Improve.</p>
+            </div>
+            """,
+            unsafe_allow_html=True
+        )
+
+    with right:
+        st.markdown("## Welcome to Zuko")
+        st.caption("Sign in to continue.")
+
+        st.session_state.login_mode = st.radio(
+            "Choose an option",
+            ["Sign In", "Sign Up"],
+            horizontal=True,
+            label_visibility="collapsed"
+        )
+
+        st.markdown('<div class="login-box">', unsafe_allow_html=True)
+
+        st.info(
+            "Account sign-in is provided through Google authentication "
+            "when configured by the app owner."
+        )
+
+        try:
+            if setting("GOOGLE_OIDC_ENABLED", "false").lower() == "true":
+                if st.button(
+                    "Continue with Google",
+                    type="primary",
+                    use_container_width=True
+                ):
+                    st.login("google")
+            else:
+                st.caption(
+                    "Google sign-in has not been configured yet."
+                )
+        except Exception:
+            st.warning("Authentication configuration is required.")
+
+        if st.button("Continue as guest", use_container_width=True):
+            st.session_state.page = "Chat"
+            st.rerun()
+
+        st.markdown('</div>', unsafe_allow_html=True)
 
 
 # ============================================================
-# MAIN ROUTER
+# PAGE ROUTER
 # ============================================================
 
 page = st.session_state.page
 
 if page == "Chat":
     chat_page()
-
-elif page == "Dashboard":
-    dashboard_page()
 
 elif page == "Spending":
     spending_page()
@@ -1345,9 +1355,15 @@ elif page == "Planner":
 elif page == "Memory":
     memory_page()
 
+elif page == "Subscriptions":
+    subscriptions_page()
+
 elif page == "Settings":
     settings_page()
 
-# ============================================================
-# END OF ZUKO
-# ============================================================
+elif page == "Login":
+    login_page()
+
+else:
+    st.session_state.page = "Chat"
+    st.rerun()
